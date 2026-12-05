@@ -1,39 +1,85 @@
 /* =========================================================
    store.js — "banco de dados" do protótipo (localStorage)
-   Coleções: clientes, servicos, profissionais, agendamentos, caixa
+   O sistema começa VAZIO. Tudo é cadastrado pela interface.
+   Dados de exemplo podem ser carregados em Configurações.
+
+   Estrutura:
+     config       { empresa, horario, listas }
+     clientes, servicos, profissionais (funcionários), produtos,
+     estoque (movimentos de produto), agendamentos, caixa
    Quando houver backend, basta trocar load()/save() por chamadas à API.
    ========================================================= */
 window.Store = (() => {
-  const KEY = 'kenna.sistema.v1';
-  const COLS = ['clientes', 'servicos', 'profissionais', 'agendamentos', 'caixa'];
+  const KEY = 'kenna.sistema.v2';
+  const COLS = ['clientes', 'servicos', 'profissionais', 'produtos', 'estoque', 'agendamentos', 'caixa'];
 
-  // Listas fixas usadas nos formulários (edite à vontade)
-  const LISTAS = {
-    categoriasServico: ['Unhas', 'Alongamento', 'Esmaltação', 'Cutilagem', 'Cabelos', 'Formação'],
-    formasPagamento: ['Pix', 'Dinheiro', 'Débito', 'Crédito'],
-    categoriasEntrada: ['Atendimento', 'Venda de produto', 'Curso / Formação', 'Outros'],
-    categoriasSaida: ['Produtos e material', 'Aluguel', 'Contas (água, luz, internet)', 'Comissões', 'Marketing', 'Outros'],
-    status: {
-      agendado: 'Agendado',
-      confirmado: 'Confirmado',
-      concluido: 'Concluído',
-      cancelado: 'Cancelado',
-      faltou: 'Faltou',
-    },
+  // Status de agendamento (fixos, usados nas regras do sistema)
+  const STATUS = { agendado: 'Agendado', confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Faltou' };
+
+  // Categorias que o sistema usa nos lançamentos automáticos do caixa
+  const CAT_ATENDIMENTO = 'Atendimento';
+  const CAT_VENDA = 'Venda de produto';
+  const CAT_COMPRA = 'Compra de produtos';
+
+  // Nomes legíveis das listas editáveis (Configurações → Categorias)
+  const LISTAS_INFO = {
+    servico: 'Categorias de serviço',
+    produto: 'Categorias de produto',
+    cargo: 'Cargos da equipe',
+    pagamento: 'Formas de pagamento',
+    entrada: 'Categorias de entrada (caixa)',
+    saida: 'Categorias de saída (caixa)',
   };
+  // Onde cada lista é usada (para renomear e checar uso)
+  const USO = { servico: ['servicos', 'categoria'], produto: ['produtos', 'categoria'], cargo: ['profissionais', 'cargo'],
+    pagamento: ['caixa', 'forma'], entrada: ['caixa', 'categoria'], saida: ['caixa', 'categoria'] };
+
+  function configPadrao() {
+    const h = (aberto, abre, fecha) => ({ aberto, abre, fecha });
+    return {
+      empresa: { nome: '', telefone: '', instagram: '', endereco: '', cidade: '', cnpj: '' },
+      horario: { 0: h(false, '08:00', '18:00'), 1: h(true, '08:00', '20:00'), 2: h(true, '08:00', '20:00'), 3: h(true, '08:00', '20:00'),
+        4: h(true, '08:00', '20:00'), 5: h(true, '08:00', '20:00'), 6: h(true, '08:00', '18:00') },
+      listas: {
+        servico: [],
+        produto: [],
+        cargo: [],
+        pagamento: ['Pix', 'Dinheiro', 'Débito', 'Crédito'],
+        entrada: [CAT_ATENDIMENTO, CAT_VENDA, 'Outros'],
+        saida: [CAT_COMPRA, 'Aluguel', 'Contas (água, luz, internet)', 'Comissões', 'Outros'],
+      },
+      passosOcultos: false,
+    };
+  }
+  const vazio = () => ({ config: configPadrao(), clientes: [], servicos: [], profissionais: [], produtos: [], estoque: [], agendamentos: [], caixa: [] });
+
+  // Garante que dados antigos/importados tenham todos os campos
+  function normalizar(d) {
+    const base = vazio();
+    const out = { ...base, ...d };
+    COLS.forEach((c) => { if (!Array.isArray(out[c])) out[c] = []; });
+    out.config = { ...base.config, ...(d.config || {}) };
+    out.config.empresa = { ...base.config.empresa, ...(d.config?.empresa || {}) };
+    out.config.horario = { ...base.config.horario, ...(d.config?.horario || {}) };
+    out.config.listas = { ...base.config.listas, ...(d.config?.listas || {}) };
+    return out;
+  }
 
   let db = null;
   let mem = null; // reserva caso o localStorage esteja bloqueado
 
   function load() {
-    try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = mem; }
-    if (!db || !COLS.every((c) => Array.isArray(db[c]))) { db = seed(); save(); }
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY)); } catch { d = mem; }
+    db = d ? normalizar(d) : vazio();
+    save();
   }
   function save() {
     mem = db;
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* sem armazenamento: segue só em memória */ }
   }
 
+  /* ---------- Acesso genérico ---------- */
   const all = (col) => db[col];
   const get = (col, id) => db[col].find((x) => x.id === id);
   function upsert(col, obj) {
@@ -44,9 +90,24 @@ window.Store = (() => {
   }
   function remove(col, id) { db[col] = db[col].filter((x) => x.id !== id); save(); }
 
-  /* ---------- Regras de negócio ---------- */
+  /* ---------- Configuração ---------- */
+  const cfg = () => db.config;
+  const lista = (nome) => db.config.listas[nome] || [];
+  function setConfig(patch) { db.config = { ...db.config, ...patch }; save(); }
+  function setLista(nome, itens) { db.config.listas[nome] = itens; save(); }
+  // Renomeia um item de lista e atualiza os cadastros que usam ele
+  function renomearItem(nome, de, para) {
+    db.config.listas[nome] = lista(nome).map((x) => (x === de ? para : x));
+    const [col, campo] = USO[nome];
+    db[col].forEach((x) => { if (x[campo] === de && (nome !== 'entrada' && nome !== 'saida' || x.tipo === nome)) x[campo] = para; });
+    save();
+  }
+  function emUso(nome, item) {
+    const [col, campo] = USO[nome];
+    return db[col].filter((x) => x[campo] === item && (nome !== 'entrada' && nome !== 'saida' || x.tipo === nome)).length;
+  }
 
-  // Conflito de horário: mesma profissional, mesmo dia, horários sobrepostos
+  /* ---------- Regras: agenda ---------- */
   function conflito(ag) {
     const ini = U.toMin(ag.hora), fim = ini + Number(ag.duracao);
     return db.agendamentos.find((o) => o.id !== ag.id && o.data === ag.data && o.profissionalId === ag.profissionalId &&
@@ -58,97 +119,113 @@ window.Store = (() => {
   function concluir(agId, forma, valor) {
     const ag = get('agendamentos', agId);
     const cli = get('clientes', ag.clienteId), sv = get('servicos', ag.servicoId);
-    let mov = ag.movId && get('caixa', ag.movId);
-    mov = upsert('caixa', {
-      ...(mov || {}),
-      tipo: 'entrada', data: ag.data, categoria: 'Atendimento', forma, valor: Number(valor),
+    const mov = upsert('caixa', {
+      ...((ag.movId && get('caixa', ag.movId)) || {}),
+      tipo: 'entrada', data: ag.data, categoria: CAT_ATENDIMENTO, forma, valor: Number(valor),
       descricao: `${sv ? sv.nome : 'Serviço'} — ${cli ? cli.nome : 'Cliente'}`, agendamentoId: ag.id,
     });
     upsert('agendamentos', { id: ag.id, status: 'concluido', valor: Number(valor), pagamento: forma, movId: mov.id });
   }
-
-  // Reabre um atendimento concluído (remove a entrada do caixa)
   function reabrir(agId) {
     const ag = get('agendamentos', agId);
     if (ag.movId) remove('caixa', ag.movId);
     upsert('agendamentos', { id: agId, status: 'confirmado', movId: null, pagamento: null });
   }
-
   function historicoCliente(id) {
     return db.agendamentos.filter((a) => a.clienteId === id).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
   }
 
+  /* ---------- Regras: produtos e estoque ----------
+     tipo: 'venda'     sai do estoque e entra no caixa
+           'reposicao' entra no estoque e (opcional) sai do caixa
+           'ajuste'    corrige a quantidade (pode ser negativa), sem caixa */
+  function movimentarEstoque({ produtoId, tipo, qtd, valor = 0, forma = '', data = U.today(), clienteId = '', obs = '', lancarCaixa = true }) {
+    const p = get('produtos', produtoId);
+    qtd = Number(qtd);
+    const delta = tipo === 'venda' ? -qtd : qtd;
+    upsert('produtos', { id: p.id, estoque: Number(p.estoque || 0) + delta });
+    let movId = null;
+    if (lancarCaixa && tipo !== 'ajuste' && Number(valor) > 0) {
+      const cli = clienteId && get('clientes', clienteId);
+      movId = upsert('caixa', {
+        tipo: tipo === 'venda' ? 'entrada' : 'saida', data, forma, valor: Number(valor),
+        categoria: tipo === 'venda' ? CAT_VENDA : CAT_COMPRA,
+        descricao: `${tipo === 'venda' ? 'Venda' : 'Reposição'}: ${qtd}× ${p.nome}${cli ? ' — ' + cli.nome : ''}`,
+      }).id;
+    }
+    return upsert('estoque', { produtoId, tipo, qtd, valor: Number(valor), forma, data, clienteId, obs, movId });
+  }
+  const movimentosProduto = (id) => db.estoque.filter((m) => m.produtoId === id)
+    .sort((a, b) => (b.data + (b.criadoEm || '')).localeCompare(a.data + (a.criadoEm || '')));
+
+  /* ---------- Backup / reset ---------- */
   function exportar() { return JSON.stringify(db, null, 2); }
   function importar(txt) {
     const d = JSON.parse(txt);
-    if (!COLS.every((c) => Array.isArray(d[c]))) throw new Error('Arquivo não tem o formato esperado.');
-    db = d; save();
+    if (typeof d !== 'object' || !Array.isArray(d.clientes)) throw new Error('arquivo sem o formato esperado.');
+    db = normalizar(d); save();
   }
-  function resetDemo() { db = seed(); save(); }
-  function limpar() { db = { clientes: [], servicos: seed().servicos, profissionais: seed().profissionais, agendamentos: [], caixa: [] }; save(); }
+  function zerar() { db = vazio(); save(); }
+  function carregarExemplo() { db = normalizar(exemplo()); save(); }
 
-  /* ---------- Dados de exemplo (gerados em volta da data de hoje) ---------- */
-  function seed() {
+  /* ---------- Dados de exemplo (opcionais) ---------- */
+  function exemplo() {
     const t = U.today();
-    const id = (p, n) => `${p}${n}`;
+    const config = configPadrao();
+    config.empresa = { nome: 'Kenna Esmalteria e Escovaria', telefone: '(12) 99999-0000', instagram: '@kennaesmalteriaescovaria',
+      endereco: 'Pátio Villa Branca', cidade: 'Jacareí-SP', cnpj: '' };
+    config.listas.servico = ['Unhas', 'Alongamento', 'Esmaltação', 'Cutilagem', 'Cabelos', 'Formação'];
+    config.listas.produto = ['Esmaltes', 'Tratamento', 'Cabelos', 'Acessórios'];
+    config.listas.cargo = ['Proprietária', 'Manicure', 'Cabeleireira', 'Recepção'];
+
     const servicos = [
       ['Manicure', 'Unhas', 45, 35], ['Pedicure', 'Unhas', 50, 40], ['Pé e mão', 'Unhas', 90, 70],
       ['Alongamento em gel', 'Alongamento', 150, 180], ['Manutenção de alongamento', 'Alongamento', 90, 110], ['Fibra de vidro', 'Alongamento', 150, 200],
-      ['Esmaltação em gel', 'Esmaltação', 60, 80], ['Blindagem', 'Esmaltação', 60, 70], ['Nail art (por unha)', 'Esmaltação', 15, 10],
-      ['Cutilagem russa', 'Cutilagem', 60, 60],
+      ['Esmaltação em gel', 'Esmaltação', 60, 80], ['Blindagem', 'Esmaltação', 60, 70], ['Cutilagem russa', 'Cutilagem', 60, 60],
       ['Escova', 'Cabelos', 45, 50], ['Escova + hidratação', 'Cabelos', 75, 90], ['Progressiva', 'Cabelos', 180, 250],
       ['Curso de alongamento', 'Formação', 480, 900],
-    ].map(([nome, categoria, duracao, preco], i) => ({ id: id('s', i + 1), nome, categoria, duracao, preco, ativo: true }));
+    ].map(([nome, categoria, duracao, preco], i) => ({ id: `s${i + 1}`, nome, categoria, duracao, preco, ativo: true }));
 
     const profissionais = [
-      { id: 'p1', nome: 'Kenna', especialidades: 'Alongamento, Formação', cor: '#D9665A', comissao: 0, ativo: true },
-      { id: 'p2', nome: 'Juliana', especialidades: 'Unhas, Esmaltação, Cutilagem', cor: '#1F3D2B', comissao: 40, ativo: true },
-      { id: 'p3', nome: 'Bruna', especialidades: 'Cabelos, Escova', cor: '#C48A84', comissao: 40, ativo: true },
+      { id: 'p1', nome: 'Kenna', cargo: 'Proprietária', telefone: '', especialidades: 'Alongamento, Formação', cor: '#D9665A', comissao: 0, atende: true, ativo: true },
+      { id: 'p2', nome: 'Juliana', cargo: 'Manicure', telefone: '', especialidades: 'Unhas, Esmaltação, Cutilagem', cor: '#1F3D2B', comissao: 40, atende: true, ativo: true },
+      { id: 'p3', nome: 'Bruna', cargo: 'Cabeleireira', telefone: '', especialidades: 'Cabelos, Escova', cor: '#C48A84', comissao: 40, atende: true, ativo: true },
     ];
 
-    const nomes = [
+    const produtos = [
+      ['Esmalte cremoso', 'Esmaltes', 4.5, 12, 24, 6], ['Top coat brilho', 'Esmaltes', 9, 22, 8, 4], ['Óleo de cutícula', 'Tratamento', 12, 30, 5, 5],
+      ['Base fortalecedora', 'Tratamento', 11, 28, 3, 4], ['Leave-in', 'Cabelos', 25, 55, 6, 3], ['Lixa descartável (kit)', 'Acessórios', 3, 8, 30, 10],
+    ].map(([nome, categoria, custo, preco, estoque, minimo], i) => ({ id: `pr${i + 1}`, nome, categoria, custo, preco, estoque, minimo, codigo: '', ativo: true }));
+
+    const clientes = [
       ['Ana Paula Souza', '12991234567', '1992-03-14'], ['Beatriz Lima', '12992345678', '1998-12-02'], ['Camila Rocha', '12993456789', '1987-07-21'],
       ['Daniela Ferreira', '12994567890', '1995-12-19'], ['Eduarda Martins', '12995678901', '2000-05-30'], ['Fernanda Alves', '12996789012', '1990-09-08'],
-      ['Gabriela Costa', '12997890123', '1985-12-27'], ['Helena Ribeiro', '12998901234', '1979-01-11'], ['Isabela Santos', '12999012345', '2001-04-03'],
-      ['Larissa Oliveira', '12990123456', '1996-08-16'],
-    ];
-    const clientes = nomes.map(([nome, telefone, nascimento], i) => ({
-      id: id('c', i + 1), nome, telefone, nascimento, obs: i === 2 ? 'Alergia a acetona comum' : '', criadoEm: new Date().toISOString(),
-    }));
+    ].map(([nome, telefone, nascimento], i) => ({ id: `c${i + 1}`, nome, telefone, nascimento, obs: '' }));
 
-    // Agenda: alguns dias passados (concluídos) e os próximos dias
     const plano = [
-      // [diaRelativo, hora, cliente, servico, profissional, status]
-      [-6, '09:00', 1, 4, 'p1', 'concluido'], [-6, '14:00', 2, 3, 'p2', 'concluido'], [-5, '10:00', 3, 11, 'p3', 'concluido'],
-      [-4, '15:00', 4, 7, 'p2', 'concluido'], [-3, '09:30', 5, 5, 'p1', 'concluido'], [-3, '16:00', 6, 12, 'p3', 'faltou'],
-      [-2, '11:00', 7, 10, 'p2', 'concluido'], [-1, '08:30', 8, 1, 'p2', 'concluido'], [-1, '13:00', 9, 13, 'p3', 'concluido'],
-      [0, '08:00', 1, 7, 'p2', 'concluido'], [0, '09:00', 10, 4, 'p1', 'confirmado'], [0, '10:00', 2, 11, 'p3', 'confirmado'],
-      [0, '11:30', 3, 3, 'p2', 'agendado'], [0, '14:00', 4, 5, 'p1', 'agendado'], [0, '15:00', 5, 12, 'p3', 'agendado'],
-      [0, '16:30', 6, 10, 'p2', 'agendado'],
-      [1, '09:00', 7, 4, 'p1', 'agendado'], [1, '10:30', 8, 2, 'p2', 'agendado'], [1, '14:00', 9, 11, 'p3', 'agendado'],
-      [2, '09:00', 10, 8, 'p2', 'agendado'], [3, '13:00', 1, 6, 'p1', 'agendado'],
+      [-3, '09:00', 1, 4, 'p1', 'concluido'], [-2, '14:00', 2, 3, 'p2', 'concluido'], [-1, '10:00', 3, 10, 'p3', 'concluido'],
+      [0, '09:00', 4, 7, 'p2', 'confirmado'], [0, '10:00', 5, 11, 'p3', 'agendado'], [0, '14:00', 6, 5, 'p1', 'agendado'],
+      [1, '09:30', 1, 1, 'p2', 'agendado'], [1, '15:00', 2, 10, 'p3', 'agendado'],
     ];
     const caixa = [];
     const agendamentos = plano.map(([d, hora, c, s, p, status], i) => {
       const sv = servicos[s - 1];
-      const ag = { id: id('a', i + 1), clienteId: id('c', c), servicoId: sv.id, profissionalId: p, data: U.addDays(t, d), hora,
+      const ag = { id: `a${i + 1}`, clienteId: `c${c}`, servicoId: sv.id, profissionalId: p, data: U.addDays(t, d), hora,
         duracao: sv.duracao, valor: sv.preco, status, obs: '', pagamento: null, movId: null };
       if (status === 'concluido') {
-        const forma = LISTAS.formasPagamento[i % 4];
-        const mov = { id: id('m', i + 1), tipo: 'entrada', data: ag.data, categoria: 'Atendimento', forma, valor: sv.preco,
+        const mov = { id: `m${i + 1}`, tipo: 'entrada', data: ag.data, categoria: CAT_ATENDIMENTO, forma: 'Pix', valor: sv.preco,
           descricao: `${sv.nome} — ${clientes[c - 1].nome}`, agendamentoId: ag.id };
-        caixa.push(mov); ag.pagamento = forma; ag.movId = mov.id;
+        caixa.push(mov); ag.pagamento = 'Pix'; ag.movId = mov.id;
       }
       return ag;
     });
-    caixa.push(
-      { id: 'mx1', tipo: 'saida', data: U.addDays(t, -5), categoria: 'Produtos e material', forma: 'Pix', valor: 320, descricao: 'Géis e tips — fornecedor' },
-      { id: 'mx2', tipo: 'saida', data: U.addDays(t, -2), categoria: 'Contas (água, luz, internet)', forma: 'Débito', valor: 185.9, descricao: 'Conta de luz' },
-      { id: 'mx3', tipo: 'entrada', data: U.addDays(t, -1), categoria: 'Venda de produto', forma: 'Pix', valor: 45, descricao: 'Óleo de cutícula' },
-    );
-    return { clientes, servicos, profissionais, agendamentos, caixa };
+    caixa.push({ id: 'mx1', tipo: 'saida', data: U.addDays(t, -2), categoria: 'Contas (água, luz, internet)', forma: 'Débito', valor: 185.9, descricao: 'Conta de luz' });
+    return { config, clientes, servicos, profissionais, produtos, estoque: [], agendamentos, caixa };
   }
 
   load();
-  return { LISTAS, all, get, upsert, remove, conflito, concluir, reabrir, historicoCliente, exportar, importar, resetDemo, limpar };
+  return { STATUS, LISTAS_INFO, CAT_ATENDIMENTO, CAT_VENDA, CAT_COMPRA,
+    all, get, upsert, remove, cfg, lista, setConfig, setLista, renomearItem, emUso,
+    conflito, concluir, reabrir, historicoCliente, movimentarEstoque, movimentosProduto,
+    exportar, importar, zerar, carregarExemplo };
 })();

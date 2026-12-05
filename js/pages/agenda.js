@@ -13,19 +13,20 @@
       clienteId: pre.clienteId || '', servicoId: '', profissionalId: pre.profissionalId || '',
       data: pre.data || dia, hora: pre.hora || '09:00', duracao: 60, valor: '', status: 'agendado', obs: '',
     };
-    const L = Store.LISTAS;
     const clientes = [...Store.all('clientes')].sort((a, b) => a.nome.localeCompare(b.nome));
     const servs = Store.all('servicos').filter((s) => s.ativo || s.id === ag.servicoId);
-    const profs = Store.all('profissionais').filter((p) => p.ativo || p.id === ag.profissionalId);
-    const grupos = L.categoriasServico.map((cat) => {
-      const it = servs.filter((s) => s.categoria === cat);
-      return it.length ? `<optgroup label="${U.esc(cat)}">${U.opts(it, ag.servicoId, (s) => `${s.nome} — ${U.money(s.preco)}`)}</optgroup>` : '';
+    const profs = Store.all('profissionais').filter((p) => (p.ativo && p.atende !== false) || p.id === ag.profissionalId);
+    const cats = Store.lista('servico');
+    const grupos = [...cats, ''].map((cat) => {
+      const it = servs.filter((s) => (cat ? s.categoria === cat : !cats.includes(s.categoria)));
+      return it.length ? `<optgroup label="${U.esc(cat || 'Outros')}">${U.opts(it, ag.servicoId, (s) => `${s.nome} — ${U.money(s.preco)}`)}</optgroup>` : '';
     }).join('');
     const cli = Store.get('clientes', ag.clienteId);
     const sv = Store.get('servicos', ag.servicoId);
-    const msg = cli && sv ? encodeURIComponent(`Olá, ${cli.nome.split(' ')[0]}! Confirmando seu horário na Kenna Esmalteria: ${sv.nome}, ${U.fmtShort(ag.data)} às ${ag.hora}. Podemos confirmar?`) : '';
+    const msg = cli && sv ? encodeURIComponent(`Olá, ${cli.nome.split(' ')[0]}! Confirmando seu horário na ${Store.cfg().empresa.nome || 'esmalteria'}: ${sv.nome}, ${U.fmtShort(ag.data)} às ${ag.hora}. Podemos confirmar?`) : '';
 
     const body = `
+      ${!servs.length || !profs.length ? `<p class="note">Antes de agendar, cadastre ${!servs.length ? '<a href="#servicos" data-close>serviços</a>' : ''}${!servs.length && !profs.length ? ' e ' : ''}${!profs.length ? '<a href="#profissionais" data-close>funcionários</a>' : ''}.</p>` : ''}
       <div class="grid2">
         <label class="span2">Cliente
           <select name="clienteId" required>
@@ -42,7 +43,7 @@
           <select name="servicoId" required><option value="">Selecione…</option>${grupos}</select>
         </label>
         <label>Profissional<select name="profissionalId" required><option value="">Selecione…</option>${U.opts(profs, ag.profissionalId)}</select></label>
-        <label>Status<select name="status">${Object.entries(L.status).map(([k, v]) => `<option value="${k}" ${k === ag.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Status<select name="status">${Object.entries(Store.STATUS).map(([k, v]) => `<option value="${k}" ${k === ag.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Data<input type="date" name="data" value="${ag.data}" required></label>
         <label>Horário<input type="time" name="hora" value="${ag.hora}" step="900" required></label>
         <label>Duração (min)<input type="number" name="duracao" value="${ag.duracao}" min="5" step="5"></label>
@@ -101,7 +102,7 @@
       body: `<p class="lead">${U.esc(sv?.nome)} · ${U.esc(cli?.nome)}</p>
         <div class="grid2">
           <label>Valor (R$)<input type="number" name="valor" value="${ag.valor}" min="0" step="0.01" required></label>
-          <label>Forma de pagamento<select name="forma">${Store.LISTAS.formasPagamento.map((f) => `<option>${f}</option>`).join('')}</select></label>
+          <label>Forma de pagamento<select name="forma">${U.optList(Store.lista('pagamento'))}</select></label>
         </div>`,
       submit: 'Confirmar recebimento',
       onSubmit: (f, d) => {
@@ -117,7 +118,8 @@
   /* ---------- Tela ---------- */
   function render(el) {
     const h = U.horario(dia);
-    const profs = Store.all('profissionais').filter((p) => p.ativo && (!filtroProf || p.id === filtroProf));
+    const equipe = Store.all('profissionais').filter((p) => p.ativo && p.atende !== false);
+    const profs = equipe.filter((p) => !filtroProf || p.id === filtroProf);
     const ags = Store.all('agendamentos').filter((a) => a.data === dia && (!filtroProf || a.profissionalId === filtroProf));
     const validos = ags.filter((a) => !['cancelado', 'faltou'].includes(a.status));
     const previsto = validos.reduce((s, a) => s + Number(a.valor || 0), 0);
@@ -134,11 +136,11 @@
           <button class="btn ghost" id="prox" aria-label="Próximo dia">›</button>
         </div>
         <input type="date" id="dia" value="${dia}" aria-label="Escolher dia">
-        <select id="fprof" aria-label="Filtrar profissional"><option value="">Todas as profissionais</option>${U.opts(Store.all('profissionais').filter((p) => p.ativo), filtroProf)}</select>
+        <select id="fprof" aria-label="Filtrar profissional"><option value="">Todas as profissionais</option>${U.opts(equipe, filtroProf)}</select>
         <span class="muted">${validos.length} atendimento(s) · previsto ${U.money(previsto)}</span>
       </div>
-      ${h ? grade(h, profs, ags) : `<div class="empty"><p><strong>Fechado neste dia.</strong><br>Funcionamos seg–sex 8h–20h e sáb 8h–18h.</p><button class="btn ghost" id="pula">Ir para o próximo dia</button></div>`}
-      <p class="legend">${Object.entries(Store.LISTAS.status).map(([k]) => App.badge(k)).join(' ')} <span class="muted">Clique num horário vazio para agendar.</span></p>`;
+      ${h ? grade(h, profs, ags) : `<div class="empty"><p><strong>Fechado neste dia.</strong><br>Os dias e horários de funcionamento ficam em <a href="#config">Configurações</a>.</p><button class="btn ghost" id="pula">Ir para o próximo dia</button></div>`}
+      <p class="legend">${Object.entries(Store.STATUS).map(([k]) => App.badge(k)).join(' ')} <span class="muted">Clique num horário vazio para agendar.</span></p>`;
 
     const go = (d) => { dia = d; App.refresh(); };
     el.querySelector('#novo').onclick = () => App.agendar({ data: dia, profissionalId: filtroProf });
@@ -176,7 +178,7 @@
     return `<div class="agenda scroll"><div class="ag-grid" style="--cols:${Math.max(profs.length, 1)};--row:${ROW}px">
       <div class="ag-h"></div>${profs.map((p) => `<div class="ag-h"><i style="background:${U.esc(p.cor)}"></i>${U.esc(p.nome)}</div>`).join('')}
       <div class="ag-times">${horas.map((x) => `<span>${x.endsWith(':00') ? x : ''}</span>`).join('')}</div>
-      ${profs.length ? profs.map(col).join('') : '<div class="empty">Nenhuma profissional ativa.</div>'}
+      ${profs.length ? profs.map(col).join('') : '<div class="empty">Nenhum funcionário que atende cadastrado. <a href="#profissionais">Cadastrar equipe</a></div>'}
     </div></div>`;
   }
 

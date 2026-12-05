@@ -33,9 +33,34 @@
     const aniv = Store.all('clientes').filter((c) => c.nascimento && c.nascimento.slice(5, 7) === mes)
       .sort((a, b) => a.nascimento.slice(8).localeCompare(b.nascimento.slice(8)));
 
+    // Primeiros passos (some quando tudo estiver feito ou ao ocultar)
+    const c = Store.cfg();
+    const passos = [
+      ['Dados da esmalteria', !!c.empresa.nome, '#config'],
+      ['Horário de funcionamento', !!c.horarioRevisado, '#config'],
+      ['Categorias de serviço', Store.lista('servico').length > 0, 'lista:servico'],
+      ['Serviços e preços', Store.all('servicos').length > 0, '#servicos'],
+      ['Funcionários', Store.all('profissionais').length > 0, '#profissionais'],
+      ['Produtos (opcional)', Store.all('produtos').length > 0, '#produtos'],
+      ['Primeira cliente', Store.all('clientes').length > 0, '#clientes'],
+      ['Primeiro agendamento', ags.length > 0, '#agenda'],
+    ];
+    const feitos = passos.filter((p) => p[1]).length;
+    const mostrarPassos = !c.passosOcultos && feitos < passos.length;
+    const baixos = Store.all('produtos').filter((p) => p.ativo && Number(p.estoque) <= Number(p.minimo || 0));
+    const nomeLoja = c.empresa.nome ? c.empresa.nome.split(' ')[0] : '';
+    const loja = c.empresa.nome || 'esmalteria';
+    const h = new Date().getHours();
+
     el.innerHTML = `
+      ${mostrarPassos ? `<section class="card passos">
+        <header class="card-h"><h2>Primeiros passos</h2><button class="link" id="ocultar">Ocultar</button></header>
+        <p class="muted">${feitos} de ${passos.length} concluídos. Cadastre a esmalteria nesta ordem para o sistema ficar pronto.</p>
+        <div class="track big"><i style="width:${(feitos / passos.length) * 100}%"></i></div>
+        <ol>${passos.map(([t, ok, dest], i) => `<li class="${ok ? 'ok' : ''}"><button type="button" data-ir="${dest}"><span class="n">${ok ? '✓' : i + 1}</span>${t}</button></li>`).join('')}</ol>
+      </section>` : ''}
       <div class="page-head">
-        <div><h1>${new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite'}, Kenna</h1><p class="sub">${U.fmtLong(hoje)}</p></div>
+        <div><h1>${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nomeLoja ? ', ' + U.esc(nomeLoja) : ''}</h1><p class="sub">${U.fmtLong(hoje)}</p></div>
         <button class="btn primary" id="novo">＋ Novo agendamento</button>
       </div>
 
@@ -65,16 +90,25 @@
               <div class="bar"><span>${U.esc(cat)}</span><div class="track"><i style="width:${(v / max) * 100}%"></i></div><b>${U.money(v)}</b></div>`).join('')}</div>`
               : '<p class="empty">Sem atendimentos concluídos neste mês.</p>'}
           </section>
+          ${baixos.length ? `<section class="card">
+            <header class="card-h"><h2>Estoque baixo</h2><a href="#produtos">Ver produtos</a></header>
+            <ul class="plain">${baixos.map((p) => `<li><span>${U.esc(p.nome)}</span><span class="badge st-faltou">${p.estoque} un.</span></li>`).join('')}</ul>
+          </section>` : ''}
           <section class="card">
             <header class="card-h"><h2>Aniversariantes de ${U.MESES[Number(mes) - 1]}</h2></header>
             ${aniv.length ? `<ul class="plain">${aniv.map((c) => `<li><span>${U.esc(c.nome)}</span><span class="muted">dia ${c.nascimento.slice(8)}</span>
-              ${c.telefone ? `<a href="${U.zap(c.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉 Um presente da Kenna Esmalteria te espera.`)}" target="_blank" rel="noopener">Parabenizar</a>` : ''}</li>`).join('')}</ul>`
+              ${c.telefone ? `<a href="${U.zap(c.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉 Um presente da ${loja} te espera.`)}" target="_blank" rel="noopener">Parabenizar</a>` : ''}</li>`).join('')}</ul>`
               : '<p class="empty">Nenhuma aniversariante este mês.</p>'}
           </section>
         </div>
       </div>`;
 
     el.querySelector('#novo').onclick = () => App.agendar({ data: hoje });
+    el.querySelector('#ocultar')?.addEventListener('click', () => { Store.setConfig({ passosOcultos: true }); App.refresh(); });
+    el.querySelectorAll('[data-ir]').forEach((b) => b.onclick = () => {
+      const d = b.dataset.ir;
+      if (d.startsWith('lista:')) App.editarLista(d.slice(6)); else location.hash = d;
+    });
     el.querySelectorAll('[data-ag]').forEach((b) => b.onclick = () => App.agendar({ id: b.dataset.ag }));
   }
 

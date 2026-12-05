@@ -7,7 +7,7 @@
    ========================================================= */
 window.App = (() => {
   const pages = {};
-  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'servicos', 'profissionais', 'config'];
+  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'produtos', 'servicos', 'profissionais', 'config'];
   let atual = 'painel';
 
   function render() {
@@ -19,6 +19,16 @@ window.App = (() => {
     const main = document.getElementById('main');
     main.innerHTML = '';
     pg.render(main);
+    marca();
+    relogio();
+  }
+
+  // Nome da esmalteria no menu (vem de Configurações → Dados da esmalteria)
+  function marca() {
+    const e = Store.cfg().empresa;
+    document.getElementById('marca-nome').textContent = e.nome ? e.nome.split(' ')[0] : 'Kenna';
+    document.getElementById('marca-sub').textContent = e.nome ? e.nome.split(' ').slice(1).join(' ') || 'Esmalteria' : 'Esmalteria & Escovaria';
+    document.getElementById('marca-local').textContent = [e.endereco, e.cidade].filter(Boolean).join(' · ');
   }
 
   // Tabelas .stack viram "fichas" no celular: cada célula recebe o nome da coluna
@@ -46,7 +56,6 @@ window.App = (() => {
   function init() {
     menu();
     render();
-    relogio();
     setInterval(relogio, 60000);
     window.addEventListener('hashchange', render);
   }
@@ -61,11 +70,12 @@ window.App = (() => {
     caixa: ic('<rect x="2.5" y="6" width="19" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5h.01M18 15.5h.01"/>'),
     servicos: ic('<path d="M9 21h6M10 21V11h4v10M8.5 11h7l-1-4h-5z"/><path d="M12 7V3"/>'),
     profissionais: ic('<circle cx="12" cy="7.5" r="4"/><path d="M4 21c1-4 4-6.5 8-6.5s7 2.5 8 6.5"/>'),
+    produtos: ic('<path d="M9 3h6v4H9z"/><path d="M8 7h8l1 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9z"/><path d="M7 13h10"/>'),
     config: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   };
 
   // Etiqueta de status colorida
-  const badge = (st) => `<span class="badge st-${st}">${Store.LISTAS.status[st] || st}</span>`;
+  const badge = (st) => `<span class="badge st-${st}">${Store.STATUS[st] || st}</span>`;
 
   return { pages, MENU, ICONS, render, badge, refresh: render };
 })();

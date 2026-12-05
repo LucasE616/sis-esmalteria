@@ -17,9 +17,8 @@
   }
 
   function lancar(t, id) {
-    const L = Store.LISTAS;
-    const m = id ? Store.get('caixa', id) : { tipo: t, data: U.today(), descricao: '', categoria: '', forma: 'Pix', valor: '' };
-    const cats = m.tipo === 'entrada' ? L.categoriasEntrada : L.categoriasSaida;
+    const m = id ? Store.get('caixa', id) : { tipo: t, data: U.today(), descricao: '', categoria: '', forma: Store.lista('pagamento')[0] || '', valor: '' };
+    const cats = Store.lista(m.tipo);
     const ligado = !!m.agendamentoId;
     U.modal({
       title: `${id ? 'Editar' : 'Nova'} ${m.tipo === 'entrada' ? 'entrada' : 'saída'}`,
@@ -27,8 +26,8 @@
         <label class="span2">Descrição<input name="descricao" value="${U.esc(m.descricao)}" required placeholder="${m.tipo === 'entrada' ? 'Ex.: venda de esmalte' : 'Ex.: compra de géis'}"></label>
         <label>Valor (R$)<input type="number" name="valor" value="${m.valor}" min="0.01" step="0.01" required></label>
         <label>Data<input type="date" name="data" value="${m.data}" required></label>
-        <label>Categoria<select name="categoria">${cats.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-        <label>Forma de pagamento<select name="forma">${L.formasPagamento.map((f) => `<option ${f === m.forma ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+        <label>Categoria<select name="categoria">${U.optList(cats, m.categoria)}</select></label>
+        <label>Forma de pagamento<select name="forma">${U.optList(Store.lista('pagamento'), m.forma)}</select></label>
       </div>
       ${ligado ? '<p class="hint">Lançamento gerado por um atendimento. Para removê-lo, reabra o atendimento na agenda.</p>' : ''}`,
       actions: id && !ligado ? [{ label: 'Excluir', cls: 'danger', onClick: (f, close) => { close(); U.confirm('Excluir este lançamento?', () => { Store.remove('caixa', id); App.refresh(); U.toast('Lançamento excluído'); }, 'Excluir'); } }] : [],
@@ -47,7 +46,8 @@
       .sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''));
     const ent = lista.filter((m) => m.tipo === 'entrada').reduce((s, m) => s + Number(m.valor), 0);
     const sai = lista.filter((m) => m.tipo === 'saida').reduce((s, m) => s + Number(m.valor), 0);
-    const porForma = Store.LISTAS.formasPagamento.map((f) => [f, lista.filter((m) => m.tipo === 'entrada' && m.forma === f).reduce((s, m) => s + Number(m.valor), 0)]);
+    const formas = [...new Set([...Store.lista('pagamento'), ...lista.filter((m) => m.tipo === 'entrada').map((m) => m.forma)])].filter(Boolean);
+    const porForma = formas.map((f) => [f, lista.filter((m) => m.tipo === 'entrada' && m.forma === f).reduce((s, m) => s + Number(m.valor), 0)]);
     const maxF = Math.max(...porForma.map((x) => x[1]), 1);
     const visiveis = lista.filter((m) => !tipo || m.tipo === tipo);
 
@@ -78,7 +78,7 @@
         </section>
         <section class="card">
           <header class="card-h"><h2>Entradas por forma de pagamento</h2></header>
-          <div class="bars">${porForma.map(([f, v]) => `<div class="bar"><span>${f}</span><div class="track"><i style="width:${(v / maxF) * 100}%"></i></div><b>${U.money(v)}</b></div>`).join('')}</div>
+          <div class="bars">${porForma.map(([f, v]) => `<div class="bar"><span>${U.esc(f)}</span><div class="track"><i style="width:${(v / maxF) * 100}%"></i></div><b>${U.money(v)}</b></div>`).join('')}</div>
         </section>
       </div>`;
 

@@ -26,11 +26,14 @@ window.U = (() => {
   const fromMin = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
-  /* ---------- Horário de funcionamento (altere aqui) ----------
-     Seg–Sex 8h–20h | Sáb 8h–18h | Dom fechado                 */
-  const HORARIO = { 0: null, 1: [8, 20], 2: [8, 20], 3: [8, 20], 4: [8, 20], 5: [8, 20], 6: [8, 18] };
+  /* ---------- Horário de funcionamento ----------
+     Vem do cadastro em Configurações (Store.cfg().horario).   */
   const SLOT = 30; // minutos por linha da agenda
-  const horario = (s) => { const h = HORARIO[parse(s).getDay()]; return h ? { abre: h[0] * 60, fecha: h[1] * 60 } : null; };
+  const horario = (s) => {
+    const h = Store.cfg().horario[parse(s).getDay()];
+    return h && h.aberto ? { abre: toMin(h.abre), fecha: toMin(h.fecha) } : null;
+  };
+  const DIAS_NOME = DIAS_LONGO;
 
   /* ---------- Modal genérico ----------
      U.modal({ title, body, submit:'Salvar', onSubmit(form, data) => true|string, actions:[{label, cls, onClick}] })
@@ -91,8 +94,31 @@ window.U = (() => {
   const opts = (list, sel, label = (x) => x.nome) =>
     list.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
 
+  // <option> a partir de uma lista de textos; mantém o valor atual mesmo se ele saiu da lista
+  const optList = (arr, sel) => (sel && !arr.includes(sel) ? [...arr, sel] : arr)
+    .map((x) => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+
+  /* Campo de categoria com opção "＋ Nova…" (cadastra na hora)
+     html:    U.catField('categoria', 'servico', valorAtual, 'Categoria')
+     ligar:   U.catBind(form, 'categoria')           (depois de abrir o modal)
+     salvar:  const cat = U.catValue(dados, 'categoria', 'servico') */
+  const catField = (name, lista, sel, label) => `
+    <label>${esc(label)}<select name="${name}">
+      <option value="">Sem categoria</option>${optList(Store.lista(lista), sel)}<option value="__nova">＋ Nova…</option></select></label>
+    <label class="nova-cat" data-for="${name}" hidden>Nome da nova<input name="${name}Nova" autocomplete="off"></label>`;
+  const catBind = (form, name) => {
+    const sel = form.elements[name], box = form.querySelector(`.nova-cat[data-for="${name}"]`);
+    sel.addEventListener('change', () => { box.hidden = sel.value !== '__nova'; if (!box.hidden) box.querySelector('input').focus(); });
+  };
+  const catValue = (d, name, lista) => {
+    if (d[name] !== '__nova') return d[name];
+    const nova = (d[name + 'Nova'] || '').trim();
+    if (nova && !Store.lista(lista).includes(nova)) Store.setLista(lista, [...Store.lista(lista), nova]);
+    return nova;
+  };
+
   const zap = (tel) => { const n = String(tel || '').replace(/\D/g, ''); return n ? `https://wa.me/55${n}` : ''; };
 
   return { esc, money, uid, ymd, parse, today, addDays, fmtDate, fmtShort, fmtLong, monthStart, monthEnd, weekStart,
-    toMin, fromMin, nowMin, horario, SLOT, MESES, modal, confirm, toast, opts, zap };
+    toMin, fromMin, nowMin, horario, SLOT, MESES, DIAS_NOME, modal, confirm, toast, opts, optList, catField, catBind, catValue, zap };
 })();
