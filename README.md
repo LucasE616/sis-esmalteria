@@ -2,10 +2,25 @@
 
 Protótipo em **HTML, CSS e JavaScript puro**, sem backend. Os dados ficam salvos no `localStorage` do navegador.
 
+**Site:** https://lucase616.github.io/sis-esmalteria/ (GitHub Pages, atualizado a cada push na `main`)
+
+## Documentação
+| Arquivo | Conteúdo |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Regras do projeto e mapa do código (para pessoas e IAs) |
+| [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) | Plano para ter servidor: Supabase, WhatsApp, e-mail, etapas, limites e custos |
+| [docs/MODELO-DE-DADOS.md](docs/MODELO-DE-DADOS.md) | Como os dados estão organizados hoje e as regras de negócio |
+| [docs/supabase/schema.sql](docs/supabase/schema.sql) | Esboço das tabelas do banco e das políticas de acesso |
+
 O sistema **começa vazio**: o Painel mostra os *Primeiros passos* para cadastrar a esmalteria do zero. Para testar com dados prontos, use Configurações → Recomeçar → Carregar exemplo.
 
 ## Como abrir
-Abra o `index.html` no navegador (duplo clique) ou acesse a versão do GitHub Pages.
+Abra o `index.html` no navegador (duplo clique) ou acesse a versão do GitHub Pages. Não há instalação nem build.
+
+## Limitações atuais
+- Os dados ficam só no navegador de cada aparelho, sem sincronização. Use Configurações → Backup.
+- Não há login: "Usando como", no menu, simula o usuário.
+- WhatsApp e e-mail são simulados. O plano para ligar de verdade está em [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md).
 
 ## Telas
 | Tela | O que faz |
@@ -25,7 +40,7 @@ Abra o `index.html` no navegador (duplo clique) ou acesse a versão do GitHub Pa
 | Configurações | Dados da esmalteria, horário por dia da semana, categorias e listas editáveis (serviço, produto, cargos, formas de pagamento, categorias do caixa), backup, apagar tudo / carregar exemplo |
 
 ## Usuários
-Ainda não há login. No menu lateral, "Usando como" escolhe qual funcionário está usando o sistema neste aparelho (vale para Comunicação e Anotações). Sem backend, mensagens e anotações ficam só neste navegador.
+Ainda não há login. No menu lateral, "Usando como" escolhe qual funcionário está usando o sistema neste aparelho (vale para Chat interno e Anotações). Sem backend, mensagens e anotações ficam só neste navegador.
 
 ## Integrações (WhatsApp e e-mail)
 Toda integração passa por `js/conectores.js`. Hoje o envio e o recebimento são **simulados** (ficam salvos no navegador).
@@ -44,4 +59,4 @@ js/app.js             navegação por #hash e ícones do menu
 js/pages/*.js         uma tela por arquivo
 ```
 
-Para criar uma tela nova: crie `js/pages/nova.js` registrando `App.pages.nova = { title, icon, render(el) }`, inclua o `<script>` no `index.html` e adicione `'nova'` em `App.MENU` (`js/app.js`).
+Mais detalhes em [AGENTS.md](AGENTS.md). Para criar uma tela nova: crie `js/pages/nova.js` registrando `App.pages.nova = { title, icon, render(el) }`, inclua o `<script>` no `index.html` e adicione `'nova'` em `App.MENU` (`js/app.js`).
