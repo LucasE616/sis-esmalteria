@@ -117,8 +117,23 @@ window.U = (() => {
     return nova;
   };
 
-  const zap = (tel) => { const n = String(tel || '').replace(/\D/g, ''); return n ? `https://wa.me/55${n}` : ''; };
+  // Link de WhatsApp para um telefone, com texto opcional.
+  // Abre no app ou no WhatsApp Web conforme Configurações → WhatsApp.
+  const zap = (tel, texto = '') => {
+    let n = String(tel || '').replace(/\D/g, '');
+    if (!n) return '';
+    if (n.length <= 11) n = '55' + n; // número brasileiro sem DDI
+    const web = Store.cfg().whatsapp?.abrirEm === 'web';
+    const t = texto ? (web ? '&text=' : '?text=') + encodeURIComponent(texto) : '';
+    return web ? `https://web.whatsapp.com/send?phone=${n}${t}` : `https://wa.me/${n}${t}`;
+  };
+  // Preenche um modelo de mensagem: U.preencher('Olá {primeiro_nome}', { cliente: 'Ana Souza' })
+  function preencher(texto, v = {}) {
+    const vars = { esmalteria: Store.cfg().empresa.nome || 'esmalteria', primeiro_nome: (v.cliente || '').split(' ')[0], ...v };
+    return String(texto).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== '' ? vars[k] : m));
+  }
+  const modelo = (chave) => (Store.cfg().whatsapp?.modelos || []).find((m) => m.chave === chave || m.id === chave);
 
   return { esc, money, uid, ymd, parse, today, addDays, fmtDate, fmtShort, fmtLong, monthStart, monthEnd, weekStart,
-    toMin, fromMin, nowMin, horario, SLOT, MESES, DIAS_NOME, modal, confirm, toast, opts, optList, catField, catBind, catValue, zap };
+    toMin, fromMin, nowMin, horario, SLOT, MESES, DIAS_NOME, modal, confirm, toast, opts, optList, catField, catBind, catValue, zap, preencher, modelo };
 })();

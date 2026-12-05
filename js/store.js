@@ -11,7 +11,7 @@
    ========================================================= */
 window.Store = (() => {
   const KEY = 'kenna.sistema.v2';
-  const COLS = ['clientes', 'servicos', 'profissionais', 'produtos', 'estoque', 'agendamentos', 'caixa'];
+  const COLS = ['clientes', 'servicos', 'profissionais', 'produtos', 'estoque', 'agendamentos', 'caixa', 'canais', 'mensagens', 'notas'];
 
   // Status de agendamento (fixos, usados nas regras do sistema)
   const STATUS = { agendado: 'Agendado', confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Faltou' };
@@ -49,9 +49,24 @@ window.Store = (() => {
         saida: [CAT_COMPRA, 'Aluguel', 'Contas (água, luz, internet)', 'Comissões', 'Outros'],
       },
       passosOcultos: false,
+      whatsapp: {
+        abrirEm: 'app',          // 'app' (WhatsApp instalado) ou 'web' (WhatsApp Web)
+        numeros: [],             // { id, nome, numero, funcionarioId, principal }
+        modelos: modelosPadrao(),
+      },
     };
   }
-  const vazio = () => ({ config: configPadrao(), clientes: [], servicos: [], profissionais: [], produtos: [], estoque: [], agendamentos: [], caixa: [] });
+
+  // Modelos de mensagem. Variáveis: {primeiro_nome} {cliente} {servico} {data} {hora} {profissional} {esmalteria}
+  function modelosPadrao() {
+    return [
+      { id: 'confirmacao', chave: 'confirmacao', nome: 'Confirmação de horário', texto: 'Olá, {primeiro_nome}! Confirmando seu horário na {esmalteria}: {servico}, {data} às {hora} com {profissional}. Podemos confirmar? 💅' },
+      { id: 'lembrete', chave: 'lembrete', nome: 'Lembrete (véspera)', texto: 'Oi, {primeiro_nome}! Passando para lembrar do seu horário amanhã, {data} às {hora} ({servico}). Te esperamos na {esmalteria}!' },
+      { id: 'aniversario', chave: 'aniversario', nome: 'Aniversário', texto: 'Feliz aniversário, {primeiro_nome}! 🎉 Um presente da {esmalteria} te espera neste mês.' },
+      { id: 'pos', chave: 'pos', nome: 'Pós-atendimento', texto: 'Oi, {primeiro_nome}! Obrigada pela visita na {esmalteria}. Gostou do resultado? Sua opinião é muito importante pra gente.' },
+    ];
+  }
+  const vazio = () => ({ config: configPadrao(), clientes: [], servicos: [], profissionais: [], produtos: [], estoque: [], agendamentos: [], caixa: [], canais: [], mensagens: [], notas: [], leituras: {} });
 
   // Garante que dados antigos/importados tenham todos os campos
   function normalizar(d) {
@@ -62,6 +77,8 @@ window.Store = (() => {
     out.config.empresa = { ...base.config.empresa, ...(d.config?.empresa || {}) };
     out.config.horario = { ...base.config.horario, ...(d.config?.horario || {}) };
     out.config.listas = { ...base.config.listas, ...(d.config?.listas || {}) };
+    out.config.whatsapp = { ...base.config.whatsapp, ...(d.config?.whatsapp || {}) };
+    if (typeof out.leituras !== 'object' || !out.leituras) out.leituras = {};
     return out;
   }
 
@@ -158,6 +175,41 @@ window.Store = (() => {
   const movimentosProduto = (id) => db.estoque.filter((m) => m.produtoId === id)
     .sort((a, b) => (b.data + (b.criadoEm || '')).localeCompare(a.data + (a.criadoEm || '')));
 
+  /* ---------- Usuário atual ----------
+     Sem login real: cada aparelho escolhe "quem está usando" entre os funcionários.
+     Salvo separado dos dados (não vai no backup). */
+  const USER_KEY = 'kenna.usuario';
+  function usuario() {
+    let id = null;
+    try { id = localStorage.getItem(USER_KEY); } catch { /* */ }
+    const ativos = db.profissionais.filter((p) => p.ativo);
+    return ativos.find((p) => p.id === id) || ativos[0] || null;
+  }
+  function setUsuario(id) { try { localStorage.setItem(USER_KEY, id); } catch { /* */ } }
+
+  /* ---------- Comunicação interna ----------
+     canal: { id, nome, descricao, tipo: 'canal'|'dm', membros: [ids] (só dm) }
+     mensagem: { id, canalId, autorId, texto, em (ISO) } */
+  function garantirGeral() {
+    if (!db.canais.some((c) => c.tipo !== 'dm')) upsert('canais', { nome: 'geral', descricao: 'Avisos e conversas da equipe', tipo: 'canal' });
+  }
+  function canalDireto(a, b) {
+    const ids = [a, b].sort();
+    return db.canais.find((c) => c.tipo === 'dm' && c.membros.join() === ids.join()) || upsert('canais', { nome: '', tipo: 'dm', membros: ids });
+  }
+  const mensagensDo = (canalId) => db.mensagens.filter((m) => m.canalId === canalId).sort((a, b) => a.em.localeCompare(b.em));
+  function marcarLido(userId, canalId) { db.leituras[userId] = { ...(db.leituras[userId] || {}), [canalId]: new Date().toISOString() }; save(); }
+  function naoLidas(userId, canalId) {
+    const ult = db.leituras[userId]?.[canalId] || '';
+    return db.mensagens.filter((m) => m.canalId === canalId && m.autorId !== userId && m.em > ult).length;
+  }
+
+  /* ---------- Anotações ----------
+     nota: { id, autorId, titulo, texto, cor, fixada, compartilhada: 'ninguem'|'todos'|'alguns', com: [ids], atualizadaEm } */
+  function podeVer(nota, userId) {
+    return nota.autorId === userId || nota.compartilhada === 'todos' || (nota.compartilhada === 'alguns' && (nota.com || []).includes(userId));
+  }
+
   /* ---------- Backup / reset ---------- */
   function exportar() { return JSON.stringify(db, null, 2); }
   function importar(txt) {
@@ -207,10 +259,12 @@ window.Store = (() => {
       [0, '09:00', 4, 7, 'p2', 'confirmado'], [0, '10:00', 5, 11, 'p3', 'agendado'], [0, '14:00', 6, 5, 'p1', 'agendado'],
       [1, '09:30', 1, 1, 'p2', 'agendado'], [1, '15:00', 2, 10, 'p3', 'agendado'],
     ];
+    // Exemplo não marca nada no domingo (fechado): passados vão para sábado, futuros para segunda
+    const semDomingo = (dt, d) => (U.parse(dt).getDay() === 0 ? U.addDays(dt, d < 0 ? -1 : 1) : dt);
     const caixa = [];
     const agendamentos = plano.map(([d, hora, c, s, p, status], i) => {
       const sv = servicos[s - 1];
-      const ag = { id: `a${i + 1}`, clienteId: `c${c}`, servicoId: sv.id, profissionalId: p, data: U.addDays(t, d), hora,
+      const ag = { id: `a${i + 1}`, clienteId: `c${c}`, servicoId: sv.id, profissionalId: p, data: semDomingo(U.addDays(t, d), d), hora,
         duracao: sv.duracao, valor: sv.preco, status, obs: '', pagamento: null, movId: null };
       if (status === 'concluido') {
         const mov = { id: `m${i + 1}`, tipo: 'entrada', data: ag.data, categoria: CAT_ATENDIMENTO, forma: 'Pix', valor: sv.preco,
@@ -220,12 +274,25 @@ window.Store = (() => {
       return ag;
     });
     caixa.push({ id: 'mx1', tipo: 'saida', data: U.addDays(t, -2), categoria: 'Contas (água, luz, internet)', forma: 'Débito', valor: 185.9, descricao: 'Conta de luz' });
-    return { config, clientes, servicos, profissionais, produtos, estoque: [], agendamentos, caixa };
+    config.whatsapp.numeros = [{ id: 'w1', nome: 'Recepção', numero: '(12) 99999-0000', funcionarioId: '', principal: true }];
+    const agora = Date.now(), min = (n) => new Date(agora - n * 60000).toISOString();
+    const canais = [{ id: 'cg', nome: 'geral', descricao: 'Avisos e conversas da equipe', tipo: 'canal' }, { id: 'ce', nome: 'estoque', descricao: 'Pedidos de material e reposição', tipo: 'canal' }];
+    const mensagens = [
+      { id: 'mm1', canalId: 'cg', autorId: 'p1', texto: 'Bom dia, meninas! Sábado é dia cheio, vamos caprichar ✨', em: min(180) },
+      { id: 'mm2', canalId: 'cg', autorId: 'p2', texto: 'Bom dia! A cliente das 9h pediu para chegar 15 min antes.', em: min(170) },
+      { id: 'mm3', canalId: 'ce', autorId: 'p3', texto: 'O leave-in está acabando, só temos 6 unidades.', em: min(90) },
+    ];
+    const notas = [
+      { id: 'n1', autorId: 'p1', titulo: 'Ideias de promoção', texto: 'Combo pé e mão + esmaltação em gel no Dia das Mães.\nPacote de manutenção mensal para alongamento.', cor: '#F6E1DE', fixada: true, compartilhada: 'todos', com: [], atualizadaEm: min(300) },
+      { id: 'n2', autorId: 'p1', titulo: 'Pagar fornecedor', texto: 'Boleto dos géis vence dia 10.', cor: '#FFF1C9', fixada: false, compartilhada: 'ninguem', com: [], atualizadaEm: min(60) },
+    ];
+    return { config, clientes, servicos, profissionais, produtos, estoque: [], agendamentos, caixa, canais, mensagens, notas, leituras: {} };
   }
 
   load();
   return { STATUS, LISTAS_INFO, CAT_ATENDIMENTO, CAT_VENDA, CAT_COMPRA,
     all, get, upsert, remove, cfg, lista, setConfig, setLista, renomearItem, emUso,
     conflito, concluir, reabrir, historicoCliente, movimentarEstoque, movimentosProduto,
-    exportar, importar, zerar, carregarExemplo };
+    exportar, importar, zerar, carregarExemplo,
+    usuario, setUsuario, garantirGeral, canalDireto, mensagensDo, marcarLido, naoLidas, podeVer };
 })();

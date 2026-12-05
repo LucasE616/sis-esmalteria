@@ -51,6 +51,7 @@
             <td>${U.esc(Store.get('profissionais', a.profissionalId)?.nome)}</td><td>${App.badge(a.status)}</td><td class="num">${U.money(a.valor)}</td></tr>`).join('')}
         </tbody></table></div>` : '<p class="empty">Nenhum atendimento ainda.</p>'}`,
       actions: [
+        ...(c.telefone ? [{ label: 'WhatsApp', onClick: (f, close) => { close(); App.enviarWhats({ clienteId: id }); } }] : []),
         { label: 'Editar dados', onClick: (f, close) => { close(); editar(id); } },
         { label: '＋ Agendar', cls: 'accent', onClick: (f, close) => { close(); App.agendar({ clienteId: id }); } },
       ],

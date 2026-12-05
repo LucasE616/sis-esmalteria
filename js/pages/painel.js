@@ -49,7 +49,6 @@
     const mostrarPassos = !c.passosOcultos && feitos < passos.length;
     const baixos = Store.all('produtos').filter((p) => p.ativo && Number(p.estoque) <= Number(p.minimo || 0));
     const nomeLoja = c.empresa.nome ? c.empresa.nome.split(' ')[0] : '';
-    const loja = c.empresa.nome || 'esmalteria';
     const h = new Date().getHours();
 
     el.innerHTML = `
@@ -97,7 +96,7 @@
           <section class="card">
             <header class="card-h"><h2>Aniversariantes de ${U.MESES[Number(mes) - 1]}</h2></header>
             ${aniv.length ? `<ul class="plain">${aniv.map((c) => `<li><span>${U.esc(c.nome)}</span><span class="muted">dia ${c.nascimento.slice(8)}</span>
-              ${c.telefone ? `<a href="${U.zap(c.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉 Um presente da ${loja} te espera.`)}" target="_blank" rel="noopener">Parabenizar</a>` : ''}</li>`).join('')}</ul>`
+              ${c.telefone ? `<a href="${U.esc(U.zap(c.telefone, U.preencher(U.modelo('aniversario')?.texto || '', { cliente: c.nome })))}" target="_blank" rel="noopener">Parabenizar</a>` : ''}</li>`).join('')}</ul>`
               : '<p class="empty">Nenhuma aniversariante este mês.</p>'}
           </section>
         </div>

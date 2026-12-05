@@ -23,7 +23,9 @@
     }).join('');
     const cli = Store.get('clientes', ag.clienteId);
     const sv = Store.get('servicos', ag.servicoId);
-    const msg = cli && sv ? encodeURIComponent(`Olá, ${cli.nome.split(' ')[0]}! Confirmando seu horário na ${Store.cfg().empresa.nome || 'esmalteria'}: ${sv.nome}, ${U.fmtShort(ag.data)} às ${ag.hora}. Podemos confirmar?`) : '';
+    const prof = Store.get('profissionais', ag.profissionalId);
+    const mConf = U.modelo('confirmacao');
+    const msg = cli && sv && mConf ? U.preencher(mConf.texto, { cliente: cli.nome, servico: sv.nome, data: U.fmtShort(ag.data), hora: ag.hora, profissional: prof?.nome || '' }) : '';
 
     const body = `
       ${!servs.length || !profs.length ? `<p class="note">Antes de agendar, cadastre ${!servs.length ? '<a href="#servicos" data-close>serviços</a>' : ''}${!servs.length && !profs.length ? ' e ' : ''}${!profs.length ? '<a href="#profissionais" data-close>funcionários</a>' : ''}.</p>` : ''}
@@ -50,7 +52,7 @@
         <label>Valor (R$)<input type="number" name="valor" value="${ag.valor}" min="0" step="0.01"></label>
         <label class="span2">Observações<textarea name="obs" rows="2" placeholder="Cor desejada, referência, alergias…">${U.esc(ag.obs)}</textarea></label>
       </div>
-      ${msg && cli.telefone ? `<p class="hint"><a href="${U.zap(cli.telefone)}?text=${msg}" target="_blank" rel="noopener">Enviar confirmação pelo WhatsApp</a> · ${U.esc(cli.telefone)}</p>` : ''}
+      ${msg && cli.telefone ? `<p class="hint"><a href="${U.esc(U.zap(cli.telefone, msg))}" target="_blank" rel="noopener">Enviar confirmação pelo WhatsApp</a> · <button type="button" class="link" data-zap-outro>outra mensagem</button> · ${U.esc(cli.telefone)}</p>` : ''}
       ${ag.status === 'concluido' ? `<p class="hint ok">Pago via ${U.esc(ag.pagamento || '—')} · ${U.money(ag.valor)} lançado no caixa.</p>` : ''}`;
 
     const actions = [];
@@ -85,6 +87,7 @@
       },
     });
 
+    form.querySelector('[data-zap-outro]')?.addEventListener('click', () => App.enviarWhats({ clienteId: ag.clienteId, agendamentoId: ag.id }));
     const selCli = form.elements.clienteId, nova = form.querySelector('.nova-cli');
     selCli.addEventListener('change', () => { nova.hidden = selCli.value !== '__nova'; if (!nova.hidden) form.elements.novoNome.focus(); });
     form.elements.servicoId.addEventListener('change', (e) => {

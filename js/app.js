@@ -7,7 +7,7 @@
    ========================================================= */
 window.App = (() => {
   const pages = {};
-  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'produtos', 'servicos', 'profissionais', 'config'];
+  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'produtos', 'servicos', 'profissionais', 'comunicacao', 'notas', 'whatsapp', 'config'];
   let atual = 'painel';
 
   function render() {
@@ -21,6 +21,23 @@ window.App = (() => {
     pg.render(main);
     marca();
     relogio();
+    usuarioUI();
+  }
+
+  // "Quem está usando": escolha entre os funcionários ativos (login simulado)
+  function usuarioUI() {
+    const sel = document.getElementById('usuario');
+    const ativos = Store.all('profissionais').filter((p) => p.ativo);
+    const eu = Store.usuario();
+    sel.parentElement.hidden = !ativos.length;
+    sel.innerHTML = U.opts(ativos, eu?.id);
+    // Não lidas no menu
+    const n = App.naoLidasTotal ? App.naoLidasTotal() : 0;
+    const link = document.querySelector('[data-nav=comunicacao]');
+    if (link) {
+      link.querySelector('.cnt')?.remove();
+      if (n) link.insertAdjacentHTML('beforeend', `<span class="cnt">${n}</span>`);
+    }
   }
 
   // Nome da esmalteria no menu (vem de Configurações → Dados da esmalteria)
@@ -73,6 +90,7 @@ window.App = (() => {
     botaoTema();
     document.getElementById('tema-btn').onclick = () => { setTema(tema() === 'escuro' ? 'claro' : 'escuro'); if (atual === 'config') render(); };
     menu();
+    document.getElementById('usuario').onchange = (e) => { Store.setUsuario(e.target.value); render(); U.toast('Usuário trocado'); };
     render();
     setInterval(relogio, 60000);
     window.addEventListener('hashchange', render);
@@ -89,11 +107,18 @@ window.App = (() => {
     servicos: ic('<path d="M9 21h6M10 21V11h4v10M8.5 11h7l-1-4h-5z"/><path d="M12 7V3"/>'),
     profissionais: ic('<circle cx="12" cy="7.5" r="4"/><path d="M4 21c1-4 4-6.5 8-6.5s7 2.5 8 6.5"/>'),
     produtos: ic('<path d="M9 3h6v4H9z"/><path d="M8 7h8l1 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9z"/><path d="M7 13h10"/>'),
+    comunicacao: ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>'),
+    notas: ic('<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 11h7M8.5 14.5h7M8.5 18h4"/>'),
+    whatsapp: ic('<path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.2a8.5 8.5 0 1 1 15.5-4.7z"/><path d="M9 8.5c0 3.5 2.6 6.5 6.3 6.8l1-1.6-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2-1.6 1"/>'),
     config: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   };
 
   // Etiqueta de status colorida
   const badge = (st) => `<span class="badge st-${st}">${Store.STATUS[st] || st}</span>`;
 
-  return { pages, MENU, ICONS, render, badge, refresh: render, tema, setTema };
+  // Seletor de usuário dentro das telas (aparece só no celular, onde o menu lateral some)
+  const quemSelect = () => `<label class="quem-page">Usando como <select data-quem>${U.opts(Store.all('profissionais').filter((p) => p.ativo), Store.usuario()?.id)}</select></label>`;
+  document.addEventListener('change', (e) => { if (e.target.matches('[data-quem]')) { Store.setUsuario(e.target.value); render(); } });
+
+  return { pages, MENU, ICONS, render, badge, refresh: render, tema, setTema, quemSelect };
 })();
