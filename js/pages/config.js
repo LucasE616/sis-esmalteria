@@ -90,7 +90,7 @@
             <header class="card-h"><h2>Aparência</h2></header>
             <div class="temas">
               <button type="button" class="tema-op" data-tema="claro" aria-pressed="${App.tema() === 'claro'}">
-                <span class="mini"><i style="background:#fff;border-right:1px solid #EADFDB"></i><b></b></span>Claro (padrão)</button>
+                <span class="mini"><i style="background:#1F3D2B"></i><b></b></span>Claro (padrão)</button>
               <button type="button" class="tema-op" data-tema="escuro" aria-pressed="${App.tema() === 'escuro'}">
                 <span class="mini"><i style="background:#1F3D2B"></i><b style="background:#121A15"></b></span>Escuro</button>
             </div>

@@ -55,7 +55,7 @@ window.App = (() => {
 
   /* ---------- Tema: 'claro' (padrão) ou 'escuro' ----------
      Salvo separado dos dados, então "Apagar tudo" não muda o tema. */
-  const TEMA_KEY = 'kenna.tema';
+  const TEMA_KEY = 'kenna.tema.v2';
   const tema = () => (document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro');
   function setTema(t) {
     if (t === 'escuro') document.documentElement.dataset.tema = 'escuro';
