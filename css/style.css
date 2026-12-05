@@ -478,3 +478,79 @@ th { color: var(--title); }
   #nav { flex: none; overflow-y: visible; }
   #nav .cnt { position: absolute; top: 2px; right: 4px; padding: 0 6px; font-size: 11px; }
 }
+
+/* ---------- Conversas com clientes ---------- */
+.conv { grid-template-columns: 330px minmax(0, 1fr); }
+.conv-side { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.conv-side input[type=search] { min-height: 40px; }
+.conv-filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.chip.on { background: var(--verde); border-color: var(--verde); color: #fff; }
+.conv-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border: 0; border-radius: 12px;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.conv-item:hover { background: var(--card); }
+.conv-item.on { background: var(--card); box-shadow: inset 3px 0 0 var(--coral); }
+.conv-txt { display: grid; min-width: 0; }
+.conv-txt span { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-txt small { font-size: 12px; color: var(--muted); }
+.conv-meta { display: grid; justify-items: end; gap: 4px; font-size: 12px; color: var(--muted); }
+.conv-meta i { font-style: normal; background: var(--coral); color: #fff; border-radius: 99px; font-weight: 800; padding: 0 7px; }
+.conv-head { flex-wrap: wrap; }
+.conv-who { display: flex; gap: 10px; align-items: center; }
+.small0 { font-size: 13px; }
+.conv-head select { width: auto; min-height: 36px; padding: 4px 10px; font-size: 14px; }
+.bolhas { background: var(--soft); gap: 8px; }
+.bolha { max-width: min(78%, 520px); padding: 8px 12px 6px; border-radius: 14px; background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); align-self: flex-start; }
+.bolha.equipe { align-self: flex-end; background: #DCEBE1; color: #23302A; border-bottom-right-radius: 4px; }
+.bolha.cliente { border-bottom-left-radius: 4px; }
+.bolha p { margin: 0; overflow-wrap: anywhere; }
+.bolha .autor { display: block; font-size: 12px; font-weight: 800; color: var(--verde); }
+.bolha .meta { display: block; text-align: right; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.bolha.equipe .meta { color: #4E6457; }
+.conv-input { grid-template-columns: 130px minmax(0, 1fr) auto; }
+.conv-input select { min-height: 44px; font-size: 14px; }
+.temas.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
+label.tema-op { grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; }
+label.tema-op input { accent-color: var(--coral); width: 18px; min-height: 18px; }
+label.tema-op .muted { grid-column: 1 / -1; }
+label.tema-op:has(input:checked) { border-color: var(--coral); }
+.api-box { border-top: 1px solid var(--line); padding-top: 14px; }
+.qr { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+.qr-box { flex: none; width: 120px; height: 120px; border: 2px dashed var(--field); border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 14px; }
+.hint.warn { background: #FBE3E0; color: #8E2A20; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+
+/* ---------- E-mail ---------- */
+.mail { grid-template-columns: 360px minmax(0, 1fr); }
+.mail-list { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.mail-item { display: grid; gap: 2px; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mail-item:hover { background: var(--card); }
+.mail-item.on { background: var(--card); box-shadow: inset 3px 0 0 var(--coral); }
+.mail-item.novo b, .mail-item.novo .mail-ass { font-weight: 800; }
+.mail-item.novo .mail-top b::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); margin-right: 6px; vertical-align: middle; }
+.mail-top { display: flex; justify-content: space-between; gap: 8px; }
+.mail-top b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-top time { font-size: 12px; color: var(--muted); flex: none; }
+.mail-ass { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-prev { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-assunto { font-size: 19px; }
+.mail-body { padding: 18px 22px; overflow-y: auto; line-height: 1.6; }
+.mail-read .chat-head { align-items: flex-start; flex-wrap: wrap; }
+:root[data-tema=escuro] .bolha.equipe { background: #2C5640; color: #F1E9E6; }
+:root[data-tema=escuro] .bolha.equipe .meta { color: #B9CCBF; }
+:root[data-tema=escuro] .bolha .autor { color: var(--rosa); }
+:root[data-tema=escuro] .hint.warn { background: #3A2422; color: #F6C2BC; }
+@media (max-width: 900px) {
+  .conv, .mail { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .conv-side, .mail-list { max-height: 320px; overflow-y: auto; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; flex-wrap: nowrap; }
+  .chat-main { min-height: 420px; }
+  .temas.tres { grid-template-columns: minmax(0, 1fr); }
+  .conv-input { grid-template-columns: minmax(0, 1fr) auto; }
+  .conv-input select { grid-column: 1 / -1; }
+}
+
+/* Menu mais compacto (muitos itens) */
+@media (min-width: 861px) {
+  #nav { gap: 2px; scrollbar-width: thin; scrollbar-color: var(--verde-2) transparent; }
+  #nav a { min-height: 38px; font-size: 15px; }
+  .side { gap: 12px; padding-top: 18px; padding-bottom: 16px; }
+  .brand .logo { width: 52px; height: 52px; }
+}

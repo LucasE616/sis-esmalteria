@@ -11,7 +11,7 @@
    ========================================================= */
 window.Store = (() => {
   const KEY = 'kenna.sistema.v2';
-  const COLS = ['clientes', 'servicos', 'profissionais', 'produtos', 'estoque', 'agendamentos', 'caixa', 'canais', 'mensagens', 'notas'];
+  const COLS = ['clientes', 'servicos', 'profissionais', 'produtos', 'estoque', 'agendamentos', 'caixa', 'canais', 'mensagens', 'notas', 'conversas', 'msgsCliente', 'emails'];
 
   // Status de agendamento (fixos, usados nas regras do sistema)
   const STATUS = { agendado: 'Agendado', confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Faltou' };
@@ -54,6 +54,15 @@ window.Store = (() => {
         numeros: [],             // { id, nome, numero, funcionarioId, principal }
         modelos: modelosPadrao(),
       },
+      // Integrações. Senhas e tokens NÃO ficam aqui: serão guardados no servidor.
+      integracoes: {
+        whatsapp: {
+          provedor: 'nenhum', // 'nenhum' | 'oficial' | 'naooficial'
+          oficial: { phoneId: '', wabaId: '', versao: '', webhookUrl: '' },
+          naooficial: { servico: 'evolution', url: '', instancia: '' },
+        },
+        email: { nome: '', email: '', smtpHost: '', smtpPorta: '587', smtpSeguranca: 'STARTTLS', imapHost: '', imapPorta: '993', usuario: '' },
+      },
     };
   }
 
@@ -66,7 +75,7 @@ window.Store = (() => {
       { id: 'pos', chave: 'pos', nome: 'Pós-atendimento', texto: 'Oi, {primeiro_nome}! Obrigada pela visita na {esmalteria}. Gostou do resultado? Sua opinião é muito importante pra gente.' },
     ];
   }
-  const vazio = () => ({ config: configPadrao(), clientes: [], servicos: [], profissionais: [], produtos: [], estoque: [], agendamentos: [], caixa: [], canais: [], mensagens: [], notas: [], leituras: {} });
+  const vazio = () => ({ config: configPadrao(), clientes: [], servicos: [], profissionais: [], produtos: [], estoque: [], agendamentos: [], caixa: [], canais: [], mensagens: [], notas: [], conversas: [], msgsCliente: [], emails: [], leituras: {} });
 
   // Garante que dados antigos/importados tenham todos os campos
   function normalizar(d) {
@@ -78,6 +87,11 @@ window.Store = (() => {
     out.config.horario = { ...base.config.horario, ...(d.config?.horario || {}) };
     out.config.listas = { ...base.config.listas, ...(d.config?.listas || {}) };
     out.config.whatsapp = { ...base.config.whatsapp, ...(d.config?.whatsapp || {}) };
+    const bi = base.config.integracoes, di = d.config?.integracoes || {};
+    out.config.integracoes = {
+      whatsapp: { ...bi.whatsapp, ...(di.whatsapp || {}), oficial: { ...bi.whatsapp.oficial, ...(di.whatsapp?.oficial || {}) }, naooficial: { ...bi.whatsapp.naooficial, ...(di.whatsapp?.naooficial || {}) } },
+      email: { ...bi.email, ...(di.email || {}) },
+    };
     if (typeof out.leituras !== 'object' || !out.leituras) out.leituras = {};
     return out;
   }
@@ -210,6 +224,30 @@ window.Store = (() => {
     return nota.autorId === userId || nota.compartilhada === 'todos' || (nota.compartilhada === 'alguns' && (nota.com || []).includes(userId));
   }
 
+  /* ---------- Conversas com clientes (WhatsApp) ----------
+     conversa: { id, clienteId, nome, telefone, atendenteId, status: 'aberta'|'resolvida', naoLidas, ultimaEm }
+     msgCliente: { id, conversaId, de: 'cliente'|'equipe', autorId, texto, em, status } */
+  const soDigitos = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  function conversaDe({ clienteId = '', telefone = '', nome = '' }) {
+    const c = clienteId && get('clientes', clienteId);
+    const tel = soDigitos(c ? c.telefone : telefone);
+    let conv = db.conversas.find((x) => (clienteId && x.clienteId === clienteId) || (tel && soDigitos(x.telefone) === tel));
+    if (!conv) {
+      const cli = c || db.clientes.find((x) => tel && soDigitos(x.telefone) === tel);
+      conv = upsert('conversas', { clienteId: cli?.id || '', nome: cli?.nome || nome || telefone, telefone: cli?.telefone || telefone,
+        atendenteId: '', status: 'aberta', naoLidas: 0, ultimaEm: new Date().toISOString() });
+    }
+    return conv;
+  }
+  function registrarMsgCliente(conversaId, msg) {
+    const m = upsert('msgsCliente', { conversaId, em: new Date().toISOString(), ...msg });
+    const conv = get('conversas', conversaId);
+    upsert('conversas', { id: conversaId, ultimaEm: m.em, status: 'aberta',
+      naoLidas: msg.de === 'cliente' ? Number(conv.naoLidas || 0) + 1 : conv.naoLidas });
+    return m;
+  }
+  const msgsDaConversa = (id) => db.msgsCliente.filter((m) => m.conversaId === id).sort((a, b) => a.em.localeCompare(b.em));
+
   /* ---------- Backup / reset ---------- */
   function exportar() { return JSON.stringify(db, null, 2); }
   function importar(txt) {
@@ -286,7 +324,28 @@ window.Store = (() => {
       { id: 'n1', autorId: 'p1', titulo: 'Ideias de promoção', texto: 'Combo pé e mão + esmaltação em gel no Dia das Mães.\nPacote de manutenção mensal para alongamento.', cor: '#F6E1DE', fixada: true, compartilhada: 'todos', com: [], atualizadaEm: min(300) },
       { id: 'n2', autorId: 'p1', titulo: 'Pagar fornecedor', texto: 'Boleto dos géis vence dia 10.', cor: '#FFF1C9', fixada: false, compartilhada: 'ninguem', com: [], atualizadaEm: min(60) },
     ];
-    return { config, clientes, servicos, profissionais, produtos, estoque: [], agendamentos, caixa, canais, mensagens, notas, leituras: {} };
+    clientes[0].email = 'anapaula@exemplo.com'; clientes[1].email = 'bia.lima@exemplo.com';
+    const conversas = [
+      { id: 'cv1', clienteId: 'c1', nome: clientes[0].nome, telefone: clientes[0].telefone, atendenteId: 'p2', status: 'aberta', naoLidas: 1, ultimaEm: min(12) },
+      { id: 'cv2', clienteId: 'c3', nome: clientes[2].nome, telefone: clientes[2].telefone, atendenteId: '', status: 'aberta', naoLidas: 2, ultimaEm: min(40) },
+      { id: 'cv3', clienteId: '', nome: 'Número novo', telefone: '12988887777', atendenteId: '', status: 'aberta', naoLidas: 1, ultimaEm: min(75) },
+      { id: 'cv4', clienteId: 'c2', nome: clientes[1].nome, telefone: clientes[1].telefone, atendenteId: 'p1', status: 'resolvida', naoLidas: 0, ultimaEm: min(1440) },
+    ];
+    const msgsCliente = [
+      ['cv1', 'equipe', 'p2', 'Olá, Ana! Confirmando seu horário amanhã às 09:30. Podemos confirmar? 💅', 30],
+      ['cv1', 'cliente', '', 'Confirmado! Posso levar uma referência de cor?', 12],
+      ['cv2', 'cliente', '', 'Oi, boa tarde! Vocês têm horário para alongamento na terça?', 45],
+      ['cv2', 'cliente', '', 'De preferência depois das 17h', 40],
+      ['cv3', 'cliente', '', 'Olá! Quanto custa a escova com hidratação?', 75],
+      ['cv4', 'cliente', '', 'Amei o resultado, obrigada!', 1450],
+      ['cv4', 'equipe', 'p1', 'Que bom, Bia! Te esperamos na próxima 💕', 1440],
+    ].map(([conversaId, de, autorId, texto, m], i) => ({ id: `mc${i + 1}`, conversaId, de, autorId, texto, em: min(m), status: de === 'cliente' ? 'recebida' : 'enviada' }));
+    const emails = [
+      { id: 'e1', pasta: 'entrada', de: 'fornecedor@belezadistribuidora.com.br', deNome: 'Beleza Distribuidora', para: '', assunto: 'Pedido #4521 enviado', corpo: 'Olá!\n\nSeu pedido de géis e tips foi despachado e chega em até 3 dias úteis.\n\nAtenciosamente,\nBeleza Distribuidora', em: min(200), lido: false },
+      { id: 'e2', pasta: 'entrada', de: 'anapaula@exemplo.com', deNome: 'Ana Paula Souza', para: '', assunto: 'Nota fiscal do curso', corpo: 'Oi! Vocês conseguem me mandar a nota fiscal do curso de alongamento?\n\nObrigada,\nAna', em: min(600), lido: true, clienteId: 'c1' },
+      { id: 'e3', pasta: 'enviados', de: '', para: 'bia.lima@exemplo.com', paraNome: 'Beatriz Lima', assunto: 'Promoção de dezembro', corpo: 'Oi, Bia!\n\nEm dezembro, pé e mão + esmaltação em gel com 15% de desconto.\n\nKenna Esmalteria', em: min(1500), lido: true, status: 'simulado', clienteId: 'c2' },
+    ];
+    return { config, clientes, servicos, profissionais, produtos, estoque: [], agendamentos, caixa, canais, mensagens, notas, conversas, msgsCliente, emails, leituras: {} };
   }
 
   load();
@@ -294,5 +353,6 @@ window.Store = (() => {
     all, get, upsert, remove, cfg, lista, setConfig, setLista, renomearItem, emUso,
     conflito, concluir, reabrir, historicoCliente, movimentarEstoque, movimentosProduto,
     exportar, importar, zerar, carregarExemplo,
+    conversaDe, registrarMsgCliente, msgsDaConversa,
     usuario, setUsuario, garantirGeral, canalDireto, mensagensDo, marcarLido, naoLidas, podeVer };
 })();

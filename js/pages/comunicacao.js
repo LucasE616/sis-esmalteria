@@ -44,7 +44,7 @@
   function render(el) {
     const eu = Store.usuario();
     if (!eu) {
-      el.innerHTML = `<div class="page-head"><div><h1>Comunicação</h1></div></div>
+      el.innerHTML = `<div class="page-head"><div><h1>Chat da equipe</h1></div></div>
         <div class="card empty-big"><h2>Cadastre a equipe primeiro</h2><p class="muted">As mensagens são enviadas em nome de um funcionário. Cadastre pelo menos um para começar.</p>
         <div class="btns center"><a class="btn primary" href="#profissionais">Cadastrar funcionários</a></div></div>`;
       return;
@@ -61,7 +61,7 @@
 
     el.innerHTML = `
       <div class="page-head">
-        <div><h1>Comunicação</h1><p class="sub">Conversas da equipe · você está como <b>${U.esc(eu.nome)}</b></p></div>
+        <div><h1>Chat da equipe</h1><p class="sub">Comunicação interna · você está como <b>${U.esc(eu.nome)}</b></p></div>
         ${App.quemSelect()}
       </div>
       <div class="chat">
@@ -125,5 +125,5 @@
     return Store.all('canais').filter((c) => c.tipo !== 'dm' || c.membros.includes(eu.id)).reduce((s, c) => s + Store.naoLidas(eu.id, c.id), 0);
   };
 
-  App.pages.comunicacao = { title: 'Comunicação', icon: App.ICONS.comunicacao, render };
+  App.pages.comunicacao = { title: 'Chat interno', icon: App.ICONS.comunicacao, render, badge: () => App.naoLidasTotal() };
 })();

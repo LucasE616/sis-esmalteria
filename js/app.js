@@ -7,7 +7,7 @@
    ========================================================= */
 window.App = (() => {
   const pages = {};
-  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'produtos', 'servicos', 'profissionais', 'comunicacao', 'notas', 'whatsapp', 'config'];
+  const MENU = ['painel', 'agenda', 'clientes', 'caixa', 'produtos', 'servicos', 'profissionais', 'conversas', 'email', 'comunicacao', 'notas', 'whatsapp', 'config'];
   let atual = 'painel';
 
   function render() {
@@ -31,13 +31,13 @@ window.App = (() => {
     const eu = Store.usuario();
     sel.parentElement.hidden = !ativos.length;
     sel.innerHTML = U.opts(ativos, eu?.id);
-    // Não lidas no menu
-    const n = App.naoLidasTotal ? App.naoLidasTotal() : 0;
-    const link = document.querySelector('[data-nav=comunicacao]');
-    if (link) {
+    // Contadores no menu (telas que definem badge())
+    document.querySelectorAll('[data-nav]').forEach((link) => {
+      const pg = pages[link.dataset.nav];
       link.querySelector('.cnt')?.remove();
+      const n = pg.badge ? pg.badge() : 0;
       if (n) link.insertAdjacentHTML('beforeend', `<span class="cnt">${n}</span>`);
-    }
+    });
   }
 
   // Nome da esmalteria no menu (vem de Configurações → Dados da esmalteria)
@@ -107,6 +107,8 @@ window.App = (() => {
     servicos: ic('<path d="M9 21h6M10 21V11h4v10M8.5 11h7l-1-4h-5z"/><path d="M12 7V3"/>'),
     profissionais: ic('<circle cx="12" cy="7.5" r="4"/><path d="M4 21c1-4 4-6.5 8-6.5s7 2.5 8 6.5"/>'),
     produtos: ic('<path d="M9 3h6v4H9z"/><path d="M8 7h8l1 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9z"/><path d="M7 13h10"/>'),
+    conversas: ic('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+    email: ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'),
     comunicacao: ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>'),
     notas: ic('<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 11h7M8.5 14.5h7M8.5 18h4"/>'),
     whatsapp: ic('<path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.2a8.5 8.5 0 1 1 15.5-4.7z"/><path d="M9 8.5c0 3.5 2.6 6.5 6.3 6.8l1-1.6-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2-1.6 1"/>'),

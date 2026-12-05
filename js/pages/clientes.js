@@ -22,11 +22,12 @@
         <label class="span2">Nome<input name="nome" value="${U.esc(c.nome)}" required></label>
         <label>Telefone / WhatsApp<input name="telefone" value="${U.esc(c.telefone)}" inputmode="tel" placeholder="(12) 99999-9999"></label>
         <label>Data de nascimento<input type="date" name="nascimento" value="${U.esc(c.nascimento)}"></label>
+        <label class="span2">E-mail<input type="email" name="email" value="${U.esc(c.email || '')}"></label>
         <label class="span2">Observações<textarea name="obs" rows="3" placeholder="Preferências, alergias, formato de unha…">${U.esc(c.obs)}</textarea></label>
       </div>`,
       onSubmit: (f, d) => {
         if (!d.nome.trim()) return 'Informe o nome.';
-        Store.upsert('clientes', { ...c, nome: d.nome.trim(), telefone: d.telefone.trim(), nascimento: d.nascimento, obs: d.obs });
+        Store.upsert('clientes', { ...c, nome: d.nome.trim(), telefone: d.telefone.trim(), nascimento: d.nascimento, email: (d.email || '').trim(), obs: d.obs });
         U.toast('Cliente salva'); App.refresh(); return true;
       },
     });
@@ -51,7 +52,7 @@
             <td>${U.esc(Store.get('profissionais', a.profissionalId)?.nome)}</td><td>${App.badge(a.status)}</td><td class="num">${U.money(a.valor)}</td></tr>`).join('')}
         </tbody></table></div>` : '<p class="empty">Nenhum atendimento ainda.</p>'}`,
       actions: [
-        ...(c.telefone ? [{ label: 'WhatsApp', onClick: (f, close) => { close(); App.enviarWhats({ clienteId: id }); } }] : []),
+        ...(c.telefone ? [{ label: 'Conversa', onClick: (f, close) => { close(); Store.conversaDe({ clienteId: id }); location.hash = 'conversas'; } }] : []),
         { label: 'Editar dados', onClick: (f, close) => { close(); editar(id); } },
         { label: '＋ Agendar', cls: 'accent', onClick: (f, close) => { close(); App.agendar({ clienteId: id }); } },
       ],

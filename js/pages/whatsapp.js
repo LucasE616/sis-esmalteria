@@ -107,6 +107,42 @@
     atualiza();
   }
 
+  /* ---------- Conexão com API ---------- */
+  function conexao() {
+    const ic = Store.cfg().integracoes, w = ic.whatsapp;
+    const o = w.oficial, n = w.naooficial;
+    return `<section class="card">
+      <header class="card-h"><h2>Conexão com a API</h2><span class="badge ${w.provedor === 'nenhum' ? 'st-agendado' : 'st-confirmado'}">${U.esc(Conectores.whatsapp.descricao())}</span></header>
+      <form id="f-api">
+        <div class="temas tres">
+          ${[['nenhum', 'Sem API', 'Abre o WhatsApp do aparelho'], ['oficial', 'API oficial', 'WhatsApp Cloud API (Meta)'], ['naooficial', 'API não oficial', 'Evolution, Z-API, WPPConnect']].map(([k, t, d]) =>
+            `<label class="tema-op"><input type="radio" name="provedor" value="${k}" ${w.provedor === k ? 'checked' : ''}> ${t}<span class="muted">${d}</span></label>`).join('')}
+        </div>
+        <div class="api-box" data-p="oficial" ${w.provedor === 'oficial' ? '' : 'hidden'}>
+          <div class="grid2">
+            <label>Phone number ID<input name="phoneId" value="${U.esc(o.phoneId)}" autocomplete="off"></label>
+            <label>WhatsApp Business Account ID<input name="wabaId" value="${U.esc(o.wabaId)}" autocomplete="off"></label>
+            <label>Versão da Graph API<input name="versao" value="${U.esc(o.versao)}" placeholder="conforme a documentação da Meta"></label>
+            <label>URL do webhook (servidor)<input name="webhookUrl" value="${U.esc(o.webhookUrl)}" placeholder="https://seu-servidor/api/whatsapp/webhook"></label>
+            <label class="span2">Token de acesso<input type="password" disabled placeholder="Guardado no servidor"></label>
+          </div>
+          <p class="hint">Número aprovado pela Meta, sem risco de bloqueio. Mensagens que a esmalteria inicia, ou enviadas depois de 24h da última mensagem da cliente, precisam usar modelos aprovados pela Meta e são cobradas por conversa.</p>
+        </div>
+        <div class="api-box" data-p="naooficial" ${w.provedor === 'naooficial' ? '' : 'hidden'}>
+          <div class="grid2">
+            <label>Serviço<select name="servico">${Object.entries(Conectores.whatsapp.SERVICOS).map(([k, v]) => `<option value="${k}" ${n.servico === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label>Instância / sessão<input name="instancia" value="${U.esc(n.instancia)}" autocomplete="off"></label>
+            <label class="span2">URL do servidor da API<input name="url" value="${U.esc(n.url)}" placeholder="https://api.seuservidor.com"></label>
+            <label class="span2">Chave da API<input type="password" disabled placeholder="Guardada no servidor"></label>
+          </div>
+          <div class="qr"><div class="qr-box">QR code</div><p class="muted">Quando o servidor estiver ligado, o QR code aparece aqui. Escaneie pelo WhatsApp do celular da esmalteria em Aparelhos conectados.</p></div>
+          <p class="hint warn">Atenção: a API não oficial conecta um WhatsApp comum, o que vai contra os termos do WhatsApp. O número pode ser bloqueado, principalmente com envios em massa. Use um número só para isso.</p>
+        </div>
+        <div class="btns end"><button class="btn primary">Salvar conexão</button></div>
+      </form>
+    </section>`;
+  }
+
   function render(el) {
     const w = wa();
     const amanha = U.addDays(U.today(), 1);
@@ -115,10 +151,11 @@
 
     el.innerHTML = `
       <div class="page-head">
-        <div><h1>WhatsApp</h1><p class="sub">Números, modelos de mensagem e envios rápidos</p></div>
-        <button class="btn accent" id="enviar">Enviar mensagem</button>
+        <div><h1>WhatsApp</h1><p class="sub">Conexão, números, modelos de mensagem e lembretes</p></div>
+        <div class="btns"><a class="btn ghost" href="#conversas">Ver conversas</a><button class="btn accent" id="enviar">Enviar mensagem</button></div>
       </div>
-      <div class="cols">
+      ${conexao()}
+      <div class="cols" style="margin-top:18px">
         <div class="stack-col">
           <section class="card">
             <header class="card-h"><h2>Números da esmalteria</h2><button class="link" id="novoNum">＋ Adicionar</button></header>
@@ -149,10 +186,6 @@
             <header class="card-h"><h2>Modelos de mensagem</h2><button class="link" id="novoMod">＋ Novo modelo</button></header>
             <ul class="modelos">${w.modelos.map((m) => `<li><button type="button" data-mod="${m.id}"><b>${U.esc(m.nome)}</b><span>${U.esc(m.texto)}</span></button></li>`).join('')}</ul>
           </section>
-          <section class="card note-card">
-            <header class="card-h"><h2>Envio automático</h2></header>
-            <p class="muted">Hoje o sistema prepara a mensagem e abre o WhatsApp para você enviar. O envio automático de lembretes e confirmações usa a API oficial do WhatsApp Business e depende de um servidor. Este espaço já está pronto para receber essa integração quando o sistema tiver backend.</p>
-          </section>
         </div>
       </div>`;
 
@@ -161,6 +194,17 @@
     el.querySelector('#novoMod').onclick = () => editarModelo();
     el.querySelectorAll('[data-num]').forEach((b) => b.onclick = () => editarNumero(b.dataset.num));
     el.querySelectorAll('[data-mod]').forEach((b) => b.onclick = () => editarModelo(b.dataset.mod));
+    const fa = el.querySelector('#f-api');
+    fa.querySelectorAll('[name=provedor]').forEach((r) => r.onchange = () => fa.querySelectorAll('.api-box').forEach((b) => { b.hidden = b.dataset.p !== fa.elements.provedor.value; }));
+    fa.onsubmit = (ev) => {
+      ev.preventDefault();
+      const d = Object.fromEntries(new FormData(fa));
+      const ic = Store.cfg().integracoes;
+      Store.setConfig({ integracoes: { ...ic, whatsapp: { provedor: d.provedor,
+        oficial: { phoneId: d.phoneId.trim(), wabaId: d.wabaId.trim(), versao: d.versao.trim(), webhookUrl: d.webhookUrl.trim() },
+        naooficial: { servico: d.servico, url: d.url.trim(), instancia: d.instancia.trim() } } } });
+      U.toast('Conexão salva'); App.refresh();
+    };
     el.querySelectorAll('[data-abrir]').forEach((b) => b.onclick = () => { salvarWa({ abrirEm: b.dataset.abrir }); App.refresh(); });
   }
 
