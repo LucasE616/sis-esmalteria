@@ -53,7 +53,25 @@ window.App = (() => {
     el.textContent = aberto ? `Aberto até ${U.fromMin(h.fecha).replace(':00', 'h')}` : 'Fechado agora';
   }
 
+  /* ---------- Tema: 'claro' (padrão) ou 'escuro' ----------
+     Salvo separado dos dados, então "Apagar tudo" não muda o tema. */
+  const TEMA_KEY = 'kenna.tema';
+  const tema = () => (document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro');
+  function setTema(t) {
+    if (t === 'escuro') document.documentElement.dataset.tema = 'escuro';
+    else delete document.documentElement.dataset.tema;
+    try { localStorage.setItem(TEMA_KEY, t); } catch { /* sem armazenamento */ }
+    botaoTema();
+  }
+  function botaoTema() {
+    const b = document.getElementById('tema-btn');
+    b.textContent = tema() === 'escuro' ? '☀ Tema claro' : '☾ Tema escuro';
+    b.setAttribute('aria-label', `Mudar para o ${tema() === 'escuro' ? 'tema claro' : 'tema escuro'}`);
+  }
+
   function init() {
+    botaoTema();
+    document.getElementById('tema-btn').onclick = () => { setTema(tema() === 'escuro' ? 'claro' : 'escuro'); if (atual === 'config') render(); };
     menu();
     render();
     setInterval(relogio, 60000);
@@ -77,5 +95,5 @@ window.App = (() => {
   // Etiqueta de status colorida
   const badge = (st) => `<span class="badge st-${st}">${Store.STATUS[st] || st}</span>`;
 
-  return { pages, MENU, ICONS, render, badge, refresh: render };
+  return { pages, MENU, ICONS, render, badge, refresh: render, tema, setTema };
 })();

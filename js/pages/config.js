@@ -76,7 +76,7 @@
             <header class="card-h"><h2>Horário de funcionamento</h2></header>
             <div class="horarios">
               ${[1, 2, 3, 4, 5, 6, 0].map((d) => { const h = c.horario[d]; return `<div class="hor-row">
-                <label class="check"><input type="checkbox" name="a${d}" ${h.aberto ? 'checked' : ''}> ${U.DIAS_NOME[d]}</label>
+                <label class="check"><input type="checkbox" name="a${d}" ${h.aberto ? 'checked' : ''}> ${U.DIAS_NOME[d][0].toUpperCase() + U.DIAS_NOME[d].slice(1)}</label>
                 <input type="time" name="i${d}" value="${h.abre}" step="900" aria-label="Abre ${U.DIAS_NOME[d]}">
                 <input type="time" name="f${d}" value="${h.fecha}" step="900" aria-label="Fecha ${U.DIAS_NOME[d]}"></div>`; }).join('')}
             </div>
@@ -86,6 +86,15 @@
         </div>
 
         <div class="stack-col">
+          <section class="card">
+            <header class="card-h"><h2>Aparência</h2></header>
+            <div class="temas">
+              <button type="button" class="tema-op" data-tema="claro" aria-pressed="${App.tema() === 'claro'}">
+                <span class="mini"><i style="background:#fff;border-right:1px solid #EADFDB"></i><b></b></span>Claro (padrão)</button>
+              <button type="button" class="tema-op" data-tema="escuro" aria-pressed="${App.tema() === 'escuro'}">
+                <span class="mini"><i style="background:#1F3D2B"></i><b></b></span>Escuro (menu verde)</button>
+            </div>
+          </section>
           <section class="card">
             <header class="card-h"><h2>Categorias e listas</h2></header>
             <ul class="plain">${Object.entries(Store.LISTAS_INFO).map(([k, v]) => `<li><span><b>${v}</b><br><span class="muted">${Store.lista(k).map(U.esc).join(', ') || 'Nenhum item'}</span></span>
@@ -123,6 +132,7 @@
       }
       Store.setConfig({ horario, horarioRevisado: true }); U.toast('Horários salvos'); App.refresh();
     };
+    el.querySelectorAll('[data-tema]').forEach((b) => b.onclick = () => { App.setTema(b.dataset.tema); App.refresh(); });
     el.querySelectorAll('[data-lista]').forEach((b) => b.onclick = () => App.editarLista(b.dataset.lista));
 
     const ta = el.querySelector('#json');
