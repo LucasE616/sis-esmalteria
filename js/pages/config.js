@@ -94,6 +94,8 @@
               <button type="button" class="tema-op" data-tema="escuro" aria-pressed="${App.tema() === 'escuro'}">
                 <span class="mini"><i style="background:#1F3D2B"></i><b style="background:#121A15"></b></span>Escuro</button>
             </div>
+            ${App.pwa && !App.pwa.instalado() ? `<div class="btns" style="margin-top:14px"><button type="button" class="btn ghost" id="instalar">📲 Instalar como app</button></div>
+              <p class="hint">Instala o sistema no celular ou no computador, com ícone próprio e abrindo em tela cheia.</p>` : ''}
           </section>
           <section class="card">
             <header class="card-h"><h2>Categorias e listas</h2></header>
@@ -132,6 +134,7 @@
       }
       Store.setConfig({ horario, horarioRevisado: true }); U.toast('Horários salvos'); App.refresh();
     };
+    el.querySelector('#instalar')?.addEventListener('click', () => App.instalar());
     el.querySelectorAll('[data-tema]').forEach((b) => b.onclick = () => { App.setTema(b.dataset.tema); App.refresh(); });
     el.querySelectorAll('[data-lista]').forEach((b) => b.onclick = () => App.editarLista(b.dataset.lista));
 

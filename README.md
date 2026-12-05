@@ -17,6 +17,16 @@ O sistema **começa vazio**: o Painel mostra os *Primeiros passos* para cadastra
 ## Como abrir
 Abra o `index.html` no navegador (duplo clique) ou acesse a versão do GitHub Pages. Não há instalação nem build.
 
+## App no celular (PWA)
+O sistema pode ser instalado como app, com ícone próprio e abrindo em tela cheia:
+- **Android (Chrome, Edge, Samsung Internet):** ao abrir o link no celular aparece o botão **Baixar app**, que abre o instalador do navegador.
+- **iPhone/iPad:** o botão **Baixar app** mostra o passo a passo: *Compartilhar → Adicionar à Tela de Início*. A Apple não deixa o site instalar sozinho.
+- **Computador:** Configurações → Aparência → *Instalar como app*, ou o ícone de instalar na barra de endereço do Chrome/Edge.
+- Funciona **offline** com a última versão aberta. Com internet, sempre busca a versão mais nova e mostra o aviso *Nova versão disponível → Atualizar*.
+
+Arquivos: `manifest.webmanifest`, `sw.js` (service worker), `js/pwa.js` (botão de instalar e atualização) e `icons/`.
+**Ao publicar uma mudança, aumente `VERSAO` em `sw.js`.** Ao criar uma tela nova, inclua o arquivo na lista `ARQUIVOS` do `sw.js`.
+
 ## Limitações atuais
 - Os dados ficam só no navegador de cada aparelho, sem sincronização. Use Configurações → Backup.
 - Não há login: "Usando como", no menu, simula o usuário.
@@ -55,6 +65,10 @@ css/style.css         visual (cores da marca nas variáveis do topo)
 js/utils.js           datas, dinheiro, horário de funcionamento, modal
 js/store.js           dados (localStorage), listas fixas, regras e dados de exemplo
 js/conectores.js      integrações (WhatsApp/e-mail), hoje simuladas
+js/pwa.js             instalação como app (PWA) e aviso de nova versão
+sw.js                 service worker: cache offline (rede primeiro)
+manifest.webmanifest  nome, cores e ícones do app
+icons/                ícones do app (gerados a partir da logo)
 js/app.js             navegação por #hash e ícones do menu
 js/pages/*.js         uma tela por arquivo
 ```
